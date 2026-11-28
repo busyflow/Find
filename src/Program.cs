@@ -54,42 +54,128 @@ namespace SearchBrowser
                 }
             }
 
-            // If another instance of Search is already running and Windows passed us a link, forward it over the named pipe!
-            if (urlsToOpen.Count > 0)
+            // Single-instance handoff: if Search is already running, forward any URLs (e.g. clicked in Discord)
+            // or activate the existing window over a dedicated per-user named pipe, then exit immediately!
+            string pipeName = GetSingleInstancePipeName();
+            bool createdNew = false;
+            using (var mutex = new System.Threading.Mutex(true, "Local\\SearchBrowser_SingleInstance_Mutex", out createdNew))
             {
-                try
+                if (!createdNew)
                 {
-                    using (var pipe = new System.IO.Pipes.NamedPipeClientStream(".", "search-bench", System.IO.Pipes.PipeDirection.InOut))
+                    try
                     {
-                        pipe.Connect(250);
-                        using (var writer = new StreamWriter(pipe) { AutoFlush = true })
-                        using (var reader = new StreamReader(pipe))
+                        using (var pipe = new System.IO.Pipes.NamedPipeClientStream(".", pipeName, System.IO.Pipes.PipeDirection.Out))
                         {
-                            foreach (var u in urlsToOpen)
+                            pipe.Connect(1200);
+                            using (var writer = new StreamWriter(pipe) { AutoFlush = true })
                             {
-                                writer.WriteLine("open " + u);
-                                reader.ReadLine();
+                                if (urlsToOpen.Count > 0)
+                                {
+                                    foreach (var u in urlsToOpen)
+                                        writer.WriteLine("OPEN " + u);
+                                }
+                                else
+                                {
+                                    writer.WriteLine("ACTIVATE");
+                                }
                             }
                         }
                         return;
                     }
+                    catch { }
                 }
-                catch { }
-            }
 
-            var app = new Application();
-            var win = new MainWindow();
+                var app = new Application();
+                var win = new MainWindow();
 
-            if (urlsToOpen.Count > 0)
-            {
-                win.Loaded += (s, e) =>
+                StartSingleInstanceListener(pipeName, win);
+
+                if (urlsToOpen.Count > 0)
                 {
-                    foreach (var u in urlsToOpen)
-                        win.CreateAndSelectTab(u, false);
-                };
-            }
+                    win.Loaded += (s, e) =>
+                    {
+                        foreach (var u in urlsToOpen)
+                            win.CreateAndSelectTab(u, false);
+                    };
+                }
 
-            app.Run(win);
+                app.Run(win);
+            }
+        }
+
+        private static string GetSingleInstancePipeName()
+        {
+            string user = Environment.UserName ?? "user";
+            var clean = new string(user.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
+            return "SearchBrowser_SingleInstance_" + (string.IsNullOrEmpty(clean) ? "user" : clean);
+        }
+
+        private static void StartSingleInstanceListener(string pipeName, MainWindow win)
+        {
+            var t = new System.Threading.Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        var ps = new System.IO.Pipes.PipeSecurity();
+                        var curUser = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+                        if (curUser != null)
+                        {
+                            ps.AddAccessRule(new System.IO.Pipes.PipeAccessRule(
+                                curUser,
+                                System.IO.Pipes.PipeAccessRights.FullControl,
+                                System.Security.AccessControl.AccessControlType.Allow));
+                        }
+                        using (var server = new System.IO.Pipes.NamedPipeServerStream(
+                            pipeName,
+                            System.IO.Pipes.PipeDirection.In,
+                            System.IO.Pipes.NamedPipeServerStream.MaxAllowedServerInstances,
+                            System.IO.Pipes.PipeTransmissionMode.Byte,
+                            System.IO.Pipes.PipeOptions.None,
+                            4096, 4096, ps))
+                        {
+                            server.WaitForConnection();
+                            var incoming = new List<string>();
+                            using (var reader = new StreamReader(server))
+                            {
+                                string line;
+                                while ((line = reader.ReadLine()) != null)
+                                {
+                                    if (!string.IsNullOrWhiteSpace(line))
+                                        incoming.Add(line.Trim());
+                                }
+                            }
+                            if (incoming.Count > 0)
+                            {
+                                win.Dispatcher.InvokeAsync(() =>
+                                {
+                                    if (win.WindowState == WindowState.Minimized)
+                                        win.WindowState = WindowState.Normal;
+                                    win.Topmost = true;
+                                    win.Topmost = false;
+                                    win.Activate();
+                                    foreach (var cmd in incoming)
+                                    {
+                                        if (cmd.StartsWith("OPEN ", StringComparison.Ordinal))
+                                        {
+                                            string url = cmd.Substring(5).Trim();
+                                            if (!string.IsNullOrEmpty(url))
+                                                win.CreateAndSelectTab(url, false);
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        System.Threading.Thread.Sleep(250);
+                    }
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
         }
     }
 }
