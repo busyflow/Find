@@ -1014,17 +1014,13 @@ namespace SearchBrowser
             </div>
             <div class='sr-wide'>
               <div class='st-pics'>
-                <div class='st-pic " + ((p.WindowButtonsStyle == "TrafficLights" || string.IsNullOrEmpty(p.WindowButtonsStyle)) ? "on" : "") + @"' onclick=""act('setWindowButtons','TrafficLights')"">
+                <div class='st-pic " + ((p.WindowButtonsStyle == "TrafficLights" || string.IsNullOrEmpty(p.WindowButtonsStyle)) ? "on" : "") + @"' onclick=""setPref('WindowButtonsStyle','TrafficLights')"">
                   <div class='st-pic-ring'><span class='st-pic-frame'><span style='position:absolute;left:6px;top:6px;display:flex;gap:3px'><span style='width:5px;height:5px;border-radius:50%;background:#FF5F56'></span><span style='width:5px;height:5px;border-radius:50%;background:#FFBD2E'></span><span style='width:5px;height:5px;border-radius:50%;background:#27C93F'></span></span><span style='position:absolute;left:4px;top:15px;right:4px;bottom:4px;background:var(--ground);border-radius:4px;border:1px solid var(--hairline)'></span></span></div>
                   <span class='st-pic-label'>Traffic lights (Left)</span>
                 </div>
-                <div class='st-pic " + (p.WindowButtonsStyle == "Inline" ? "on" : "") + @"' onclick=""act('setWindowButtons','Inline')"">
+                <div class='st-pic " + ((p.WindowButtonsStyle == "Inline" || p.WindowButtonsStyle == "Classic") ? "on" : "") + @"' onclick=""setPref('WindowButtonsStyle','Inline')"">
                   <div class='st-pic-ring'><span class='st-pic-frame'><span style='position:absolute;right:6px;top:4px;font-size:8px;letter-spacing:2px;color:var(--ink-2)'>&#x2013;&#x25A1;&#x00D7;</span><span style='position:absolute;left:4px;top:15px;right:4px;bottom:4px;background:var(--ground);border-radius:4px;border:1px solid var(--hairline)'></span></span></div>
-                  <span class='st-pic-label'>Windows Clean (Right)</span>
-                </div>
-                <div class='st-pic " + (p.WindowButtonsStyle == "Classic" ? "on" : "") + @"' onclick=""act('setWindowButtons','Classic')"">
-                  <div class='st-pic-ring'><span class='st-pic-frame'><span style='position:absolute;right:5px;top:4px;font-size:8px;letter-spacing:2px;color:var(--ink)'>&#x2013;&#x25A1;&#x00D7;</span><span style='position:absolute;left:4px;top:15px;right:4px;bottom:4px;background:var(--ground);border-radius:4px;border:1px solid var(--hairline)'></span></span></div>
-                  <span class='st-pic-label'>Windows Classic (Right)</span>
+                  <span class='st-pic-label'>Windows (Right)</span>
                 </div>
               </div>
             </div>
@@ -2010,7 +2006,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0025</div>
+                <div class='sr-title'>Search for Windows — v0.0026</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>
