@@ -3864,7 +3864,23 @@ namespace SearchBrowser
                             {
                                 if (Store.Prefs.WindowsHelloForVault && !WindowsHelloVerifier.VerifyUser(this)) return;
                                 string dec = Store.DecryptPassword(login);
-                                if (!string.IsNullOrEmpty(dec)) SafeSetClipboardText(dec);
+                                if (!string.IsNullOrEmpty(dec))
+                                {
+                                    SafeSetClipboardText(dec);
+                                    string copiedSecret = dec;
+                                    var clearTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+                                    clearTimer.Tick += (ts, te) =>
+                                    {
+                                        clearTimer.Stop();
+                                        try
+                                        {
+                                            if (Clipboard.ContainsText() && Clipboard.GetText() == copiedSecret)
+                                                Clipboard.Clear();
+                                        }
+                                        catch { }
+                                    };
+                                    clearTimer.Start();
+                                }
                             }
                         }
                     }
@@ -3992,7 +4008,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0028";
+            const string currentVersion = "0.0029";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -7262,26 +7278,36 @@ namespace SearchBrowser
 
         private async Task FillSavedLoginAsync(VaultLogin login)
         {
-            if (_activeTab == null || !_activeTab.IsWebViewInitialized || _activeTab.WebView == null) return;
+            if (_activeTab == null || !_activeTab.IsWebViewInitialized || _activeTab.WebView == null || login == null) return;
+            // Strict origin & host re-check right before injecting credentials (prevents redirect race)
+            string curUrl = _activeTab.Url ?? "";
+            bool isSecureOrigin = curUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                || curUrl.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)
+                || curUrl.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase);
+            if (!isSecureOrigin) return;
+            string curHost = Store.NormalizeHost(Address.DisplayHost(curUrl));
+            if (!string.Equals(curHost, Store.NormalizeHost(login.Host), StringComparison.OrdinalIgnoreCase)) return;
+
             string plain = Store.DecryptPassword(login);
             if (string.IsNullOrEmpty(plain)) return;
             string uEsc = login.User.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
             string pEsc = plain.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
             string script = @"
 (function() {
-  var pw = document.querySelector('input[type=""password""]');
-  if (pw) {
-    pw.focus();
-    pw.value = '" + pEsc + @"';
-    pw.dispatchEvent(new Event('input', {bubbles:true}));
-    pw.dispatchEvent(new Event('change', {bubbles:true}));
+  var nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  function setVal(el, v) {
+    if (!el) return;
+    el.focus();
+    if (nativeSetter) nativeSetter.call(el, v); else el.value = v;
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+    el.dispatchEvent(new Event('change', {bubbles:true}));
   }
-  var inputs = document.querySelectorAll('input[type=""text""], input[type=""email""], input:not([type])');
+  var pw = document.querySelector('input[type=""password""]');
+  if (pw) setVal(pw, '" + pEsc + @"');
+  var inputs = document.querySelectorAll('input[type=""email""], input[type=""text""], input[autocomplete=""username""], input:not([type])');
   for (var i = 0; i < inputs.length; i++) {
-    if (inputs[i].offsetParent !== null) {
-      inputs[i].value = '" + uEsc + @"';
-      inputs[i].dispatchEvent(new Event('input', {bubbles:true}));
-      inputs[i].dispatchEvent(new Event('change', {bubbles:true}));
+    if (inputs[i].offsetParent !== null && !inputs[i].readOnly && !inputs[i].disabled) {
+      setVal(inputs[i], '" + uEsc + @"');
       break;
     }
   }
