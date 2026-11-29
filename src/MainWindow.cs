@@ -4008,7 +4008,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0029";
+            const string currentVersion = "0.0030";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -9364,6 +9364,38 @@ namespace SearchBrowser
             }
         }
 
+        private void FocusDrawerInput(Control ctrl)
+        {
+            if (ctrl == null) return;
+            try
+            {
+                var src = PresentationSource.FromVisual(ctrl) as System.Windows.Interop.HwndSource;
+                if (src != null && src.Handle != IntPtr.Zero) SetFocus(src.Handle);
+            }
+            catch { }
+            ctrl.Focus();
+            Keyboard.Focus(ctrl);
+        }
+
+        private void CopySecretWithAutoClear(string secret)
+        {
+            if (string.IsNullOrEmpty(secret)) return;
+            SafeSetClipboardText(secret);
+            string copiedSecret = secret;
+            var clearTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            clearTimer.Tick += (ts, te) =>
+            {
+                clearTimer.Stop();
+                try
+                {
+                    if (Clipboard.ContainsText() && Clipboard.GetText() == copiedSecret)
+                        Clipboard.Clear();
+                }
+                catch { }
+            };
+            clearTimer.Start();
+        }
+
         private void ShowVaultDrawer()
         {
             _drawerTitle.Text = "Vault — Encrypted Local Passwords (DPAPI)";
@@ -9393,10 +9425,29 @@ namespace SearchBrowser
             fieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             fieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            string defaultHost = _activeTab != null ? Address.DisplayHost(_activeTab.Url) : "example.com";
+            string rawUrl = _activeTab != null ? (_activeTab.Url ?? "") : "";
+            string defaultHost = (rawUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || rawUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                ? Address.DisplayHost(rawUrl)
+                : "";
             var hostBox = CreateDrawerTextBox(string.IsNullOrEmpty(defaultHost) ? "example.com" : defaultHost);
             var userBox = CreateDrawerTextBox("username@email.com");
-            var passBox = CreateDrawerTextBox("password");
+            var passBox = new PasswordBox
+            {
+                Height = 32,
+                Padding = new Thickness(8, 5, 8, 5),
+                Margin = new Thickness(0, 0, 8, 0),
+                Background = Palette.Ground,
+                Foreground = Palette.Ink,
+                BorderBrush = Palette.Hairline,
+                BorderThickness = new Thickness(1),
+                CaretBrush = Palette.Ink,
+                FontSize = 13,
+                ToolTip = "Password (masked)"
+            };
+            hostBox.PreviewMouseDown += (s, e) => FocusDrawerInput(hostBox);
+            userBox.PreviewMouseDown += (s, e) => FocusDrawerInput(userBox);
+            passBox.PreviewMouseDown += (s, e) => FocusDrawerInput(passBox);
+
             Grid.SetColumn(hostBox, 0);
             Grid.SetColumn(userBox, 1);
             Grid.SetColumn(passBox, 2);
@@ -9406,15 +9457,28 @@ namespace SearchBrowser
 
             var saveBtn = CreatePillActionButton("Save", async () =>
             {
-                Store.SavePassword(hostBox.Text, userBox.Text, passBox.Text);
+                string h = (hostBox.Text ?? "").Trim();
+                string u = (userBox.Text ?? "").Trim();
+                string pw = passBox.Password ?? "";
+                if (string.IsNullOrWhiteSpace(h) || string.IsNullOrWhiteSpace(u) || string.IsNullOrWhiteSpace(pw))
+                    return;
+                Store.SavePassword(h, u, pw);
+                passBox.Clear();
                 if (_activeTab != null) await _activeTab.ApplySiteStyleSheetsAsync();
                 ShowVaultDrawer();
+                foreach (var bt in _allTabs)
+                {
+                    if (bt.Url != null && bt.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase) && bt.IsWebViewInitialized)
+                        bt.RenderSettingsTab("passwords");
+                }
             });
             Grid.SetColumn(saveBtn, 3);
             fieldsGrid.Children.Add(saveBtn);
             addStack.Children.Add(fieldsGrid);
             addBox.Child = addStack;
             _drawerContent.Children.Add(addBox);
+
+            Dispatcher.BeginInvoke(new Action(() => FocusDrawerInput(hostBox)), System.Windows.Threading.DispatcherPriority.Input);
 
             if (Store.Logins.Count == 0)
             {
@@ -9432,7 +9496,7 @@ namespace SearchBrowser
                     string dec = Store.DecryptPassword(cap);
                     if (!string.IsNullOrEmpty(dec))
                     {
-                        SafeSetClipboardText(dec);
+                        CopySecretWithAutoClear(dec);
                         await FillSavedLoginAsync(cap);
                         SetDrawerVisible(false);
                     }
@@ -9443,6 +9507,11 @@ namespace SearchBrowser
                     Store.Logins.Remove(cap);
                     Store.SaveVault();
                     ShowVaultDrawer();
+                    foreach (var bt in _allTabs)
+                    {
+                        if (bt.Url != null && bt.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase) && bt.IsWebViewInitialized)
+                            bt.RenderSettingsTab("passwords");
+                    }
                 });
             }
         }
