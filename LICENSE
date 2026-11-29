@@ -1,6 +1,7 @@
 MIT License
 
-Copyright (c) 2026 Search Browser for Windows Contributors (busyflow/Search-Browser)
+Copyright (c) 2026 Office Commun (Original macOS Search browser: https://github.com/driceroland/Search)
+Copyright (c) 2026 busyflow (Unofficial Windows port)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,10 +20,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-Party Attributions:
-- Design, features, and UX inspired by Search for macOS (https://github.com/driceroland/Search, MIT License).
-- Windows UI layout, themes, and parity references adapted from Oriel (https://github.com/carpaaaaa/oriel, MIT License).
-- Powered by the Microsoft Edge WebView2 Runtime (Chromium engine).
