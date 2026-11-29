@@ -1076,6 +1076,12 @@ namespace SearchBrowser
           </div></div>
           <div class='st-rule'></div>
           <div class='sr'><div class='sr-main'>
+            <div class='sr-tile'><svg viewBox='0 0 16 16'><rect x='2.5' y='3' width='11' height='10'/></svg></div>
+            <div class='sr-words'><div class='sr-title'>Square corners with the column folded away</div><div class='sr-detail'>Go edge to edge with square corners when Ctrl+S hides the sidebar</div></div>
+            <div class='sr-control'>" + Sw("SquareWhenFolded", p.SquareWhenFolded) + @"</div>
+          </div></div>
+          <div class='st-rule'></div>
+          <div class='sr'><div class='sr-main'>
             <div class='sr-tile'><svg viewBox='0 0 16 16'><path d='M6.5 9.5 9.5 6.5M5.5 7.5l-1.3 1.3a2.1 2.1 0 0 0 3 3l1.3-1.3M10.5 8.5l1.3-1.3a2.1 2.1 0 0 0-3-3L7.5 5.5'/></svg></div>
             <div class='sr-words'><div class='sr-title'>Always show the address bar</div><div class='sr-detail'>The page's full address, to type in</div></div>
             <div class='sr-control'>" + Sw("AlwaysShowAddressBar", p.AlwaysShowAddressBar) + @"</div>
@@ -2006,7 +2012,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0027</div>
+                <div class='sr-title'>Search for Windows — v0.0028</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>

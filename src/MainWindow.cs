@@ -2124,7 +2124,7 @@ namespace SearchBrowser
             var wv = host.Child as Microsoft.Web.WebView2.Wpf.WebView2;
             if (wv == null || wv.Handle == IntPtr.Zero) return;
             bool isTop = string.Equals(Store.Prefs.TabLayout, "Top", StringComparison.OrdinalIgnoreCase);
-            bool showCard = Store.Prefs.PageAsCard && !isTop && (!_isFullScreen || Store.Prefs.KeepCardInFullScreen);
+            bool showCard = Store.Prefs.PageAsCard && !isTop && (!_isFullScreen || Store.Prefs.KeepCardInFullScreen) && (!Store.Prefs.SidebarCollapsed || !Store.Prefs.SquareWhenFolded);
             if (showCard)
             {
                 var source = PresentationSource.FromVisual(wv);
@@ -3048,6 +3048,15 @@ namespace SearchBrowser
 
         private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            if (Downloads.Any(d => d.State == "Downloading..."))
+            {
+                var dlRes = MessageBox.Show("A download is still in progress. Quit Search anyway?", "Download in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (dlRes != MessageBoxResult.Yes)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+            }
             if (Store.Prefs.ConfirmBeforeQuitting && _allTabs.Count > 0)
             {
                 var res = MessageBox.Show("Close Search and all open tabs?", "Quit Search", MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -3983,7 +3992,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0027";
+            const string currentVersion = "0.0028";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5029,7 +5038,7 @@ namespace SearchBrowser
                 _sidebarHoverHotzone.Visibility = Store.Prefs.SidebarCollapsed ? Visibility.Visible : Visibility.Collapsed;
             }
 
-            bool showCard = Store.Prefs.PageAsCard && !isTop && (!_isFullScreen || Store.Prefs.KeepCardInFullScreen);
+            bool showCard = Store.Prefs.PageAsCard && !isTop && (!_isFullScreen || Store.Prefs.KeepCardInFullScreen) && (!Store.Prefs.SidebarCollapsed || !Store.Prefs.SquareWhenFolded);
             if (showCard)
             {
                 _pageCardBorder.CornerRadius = new CornerRadius(10);
@@ -6681,6 +6690,25 @@ namespace SearchBrowser
                         "(function(){var s=document.createElement('style');s.textContent='*{user-select:text!important;-webkit-user-select:text!important;}';(document.head||document.documentElement).appendChild(s);['copy','cut','selectstart','contextmenu'].forEach(function(ev){window.addEventListener(ev,function(e){e.stopPropagation();},true);});})();");
                 }
             }, isWebUrl && !tab.IsSleeping);
+            bool isBookmarked = isWebUrl && Store.Bookmarks != null && Store.Bookmarks.Any(b => string.Equals(b.Url, tab.Url, StringComparison.OrdinalIgnoreCase));
+            AddPopupMenuItem(popup, stack, isBookmarked ? "Remove Bookmark" : "Bookmark Tab", "", () =>
+            {
+                if (Store.Bookmarks == null) return;
+                if (isBookmarked)
+                {
+                    Store.Bookmarks.RemoveAll(b => string.Equals(b.Url, tab.Url, StringComparison.OrdinalIgnoreCase));
+                }
+                else
+                {
+                    Store.Bookmarks.Insert(0, new BookmarkItem
+                    {
+                        Id = Guid.NewGuid().ToString("N"),
+                        Title = string.IsNullOrWhiteSpace(tab.Title) ? tab.Url : tab.Title,
+                        Url = tab.Url
+                    });
+                }
+                Store.SaveBookmarks();
+            }, isWebUrl);
             AddPopupMenuItem(popup, stack, tab.KeepAwake ? "Allow Tab to Sleep" : "Keep This Site Awake", "", () =>
             {
                 tab.KeepAwake = !tab.KeepAwake;
@@ -6733,6 +6761,7 @@ namespace SearchBrowser
         // OMNIBOX ("One field." from Search README + Omnibox.swift 1:1)
         public void ShowOmnibox(bool tabSwitcherMode, bool newTabMode = false)
         {
+            if (_peekPopup != null && _peekPopup.IsOpen) _peekPopup.IsOpen = false;
             // Ctrl+L / Ctrl+T toggles closed if already open in the same mode
             if (_omniboxPopup != null && _omniboxPopup.IsOpen &&
                 _omniboxIsTabSwitcherMode == tabSwitcherMode && _omniboxIsNewTabMode == (newTabMode && !tabSwitcherMode))

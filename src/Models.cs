@@ -139,6 +139,7 @@ namespace SearchBrowser
         [DataMember] public bool CtrlSMakesIconsOnly { get; set; }
         [DataMember] public bool LoadingLineWhenHidden { get; set; }
         [DataMember] public bool PageAsCard { get; set; }
+        [DataMember] public bool SquareWhenFolded { get; set; }
         [DataMember] public bool KeepCardInFullScreen { get; set; }
         [DataMember] public bool AlwaysShowAddressBar { get; set; }
         [DataMember] public bool RoomierTabs { get; set; }
