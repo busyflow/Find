@@ -22,37 +22,125 @@ namespace SearchBrowser
     public class DownloadRecord
     {
         public string FileName { get; set; }
+        public string Id { get; set; }
         public string ResultPath { get; set; }
+        public string SourceUrl { get; set; }
+        public string Host { get; set; }
         public string State { get; set; }
         public long ReceivedBytes { get; set; }
         public long TotalBytes { get; set; }
+        public long TimestampTicks { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public CoreWebView2DownloadOperation Operation { get; set; }
     }
 
     public class MainWindow : Window
     {
         public static List<DownloadRecord> Downloads = new List<DownloadRecord>();
         public static event Action DownloadsUpdated;
+        private static bool _downloadsLoaded = false;
+        private static DateTime _lastDownloadNotifyUtc = DateTime.MinValue;
+        private bool _isDownloadsDrawerOpen = false;
+
+        private static string DownloadsHistoryPath
+        {
+            get { return Path.Combine(Path.GetDirectoryName(Store.WebViewDataDir), "downloads.json"); }
+        }
+
+        public static void LoadDownloadsHistory()
+        {
+            if (_downloadsLoaded) return;
+            _downloadsLoaded = true;
+            try
+            {
+                if (!File.Exists(DownloadsHistoryPath)) return;
+                string json = File.ReadAllText(DownloadsHistoryPath);
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                var list = ser.Deserialize<List<DownloadRecord>>(json);
+                if (list != null)
+                {
+                    foreach (var item in list)
+                    {
+                        if (string.IsNullOrEmpty(item.Id)) item.Id = Guid.NewGuid().ToString("N");
+                        if (string.Equals(item.State, "InProgress", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(item.State, "Downloading...", StringComparison.OrdinalIgnoreCase))
+                            item.State = "Interrupted";
+                        Downloads.Add(item);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static void SaveDownloadsHistory()
+        {
+            try
+            {
+                var toSave = Downloads.Take(100).ToList();
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                File.WriteAllText(DownloadsHistoryPath, ser.Serialize(toSave));
+            }
+            catch { }
+        }
 
         public static void RecordDownload(CoreWebView2DownloadOperation op)
         {
+            LoadDownloadsHistory();
+            string srcUrl = "";
+            string host = "";
+            try
+            {
+                srcUrl = op.Uri ?? "";
+                Uri u;
+                if (Uri.TryCreate(srcUrl, UriKind.Absolute, out u) && !string.IsNullOrEmpty(u.Host))
+                {
+                    host = u.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? u.Host.Substring(4) : u.Host;
+                }
+            }
+            catch { }
+
             var rec = new DownloadRecord
             {
+                Id = Guid.NewGuid().ToString("N"),
                 FileName = Path.GetFileName(op.ResultFilePath),
                 ResultPath = op.ResultFilePath,
+                SourceUrl = srcUrl,
+                Host = host,
                 State = "Downloading...",
-                ReceivedBytes = 0,
-                TotalBytes = (long)(op.TotalBytesToReceive ?? 0)
+                ReceivedBytes = op.BytesReceived,
+                TotalBytes = (long)(op.TotalBytesToReceive ?? 0),
+                TimestampTicks = DateTime.UtcNow.Ticks,
+                Operation = op
             };
             Downloads.Insert(0, rec);
             op.BytesReceivedChanged += (s, e) =>
             {
                 rec.ReceivedBytes = op.BytesReceived;
                 rec.TotalBytes = (long)(op.TotalBytesToReceive ?? 0);
-                if (DownloadsUpdated != null) DownloadsUpdated();
+                var now = DateTime.UtcNow;
+                if ((now - _lastDownloadNotifyUtc).TotalMilliseconds >= 120)
+                {
+                    _lastDownloadNotifyUtc = now;
+                    if (DownloadsUpdated != null) DownloadsUpdated();
+                }
             };
             op.StateChanged += (s, e) =>
             {
-                rec.State = op.State.ToString();
+                string st = op.State.ToString();
+                if (st == "InProgress") rec.State = "Downloading...";
+                else if (st == "Completed")
+                {
+                    rec.State = "Completed";
+                    rec.ReceivedBytes = rec.TotalBytes > 0 ? rec.TotalBytes : op.BytesReceived;
+                    rec.Operation = null;
+                    SaveDownloadsHistory();
+                }
+                else
+                {
+                    rec.State = "Interrupted";
+                    rec.Operation = null;
+                    SaveDownloadsHistory();
+                }
                 if (DownloadsUpdated != null) DownloadsUpdated();
             };
             if (DownloadsUpdated != null) DownloadsUpdated();
@@ -281,7 +369,15 @@ namespace SearchBrowser
             System.Windows.Interop.ComponentDispatcher.ThreadPreprocessMessage += OnThreadPreprocessMessage;
             LocationChanged += (s, e) => { RepositionFindPopup(); RepositionSplitClosePopup(); };
             SizeChanged += (s, e) => { RepositionFindPopup(); RepositionSplitClosePopup(); };
-            DownloadsUpdated += () => Dispatcher.InvokeAsync(() => UpdateFooterButtons());
+            LoadDownloadsHistory();
+            DownloadsUpdated += () => Dispatcher.InvokeAsync(() =>
+            {
+                UpdateFooterButtons();
+                if (_isDownloadsDrawerOpen && _drawerPopup != null && _drawerPopup.IsOpen)
+                {
+                    RenderDownloadsDrawerContent();
+                }
+            });
 
             _sleepTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
             _sleepTimer.Tick += (s, e) => CheckTabAutoSleep();
@@ -1708,6 +1804,7 @@ namespace SearchBrowser
                 _drawerCard.BorderBrush = Palette.Hairline;
                 _drawerTitle.Foreground = Palette.Ink;
             }
+            if (!open) _isDownloadsDrawerOpen = false;
             _drawerPopup.IsOpen = open;
         }
 
@@ -2399,6 +2496,52 @@ namespace SearchBrowser
                 _sidebarBorder.Background = Brushes.Transparent;
                 return;
             }
+
+            // Spread Home Background (Solid colour or Gradient) to the side panel & top bar
+            // with a distinctive deeper shade so chrome stays clearly separated from the page.
+            string ht = Store.Prefs != null && !string.IsNullOrEmpty(Store.Prefs.HomeThemeId) ? Store.Prefs.HomeThemeId : "off";
+            if (ht == "solid" || ht == "gradient")
+            {
+                string tuning = Store.Prefs != null ? (Store.Prefs.HomeTuningJson ?? "") : "";
+                double intensity = 1.0;
+                var im = Regex.Match(tuning, "\"intensity\"\\s*:\\s*([0-9\\.]+)");
+                if (im.Success) double.TryParse(im.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out intensity);
+                intensity = Math.Max(0.0, Math.Min(1.0, intensity));
+
+                Color frameBase = Palette.Frame.Color;
+                Color shadeTarget = Palette.IsDark ? Color.FromRgb(10, 10, 12) : Color.FromRgb(28, 28, 32);
+                double shadeDepth = Palette.IsDark ? 0.30 : 0.14;
+                double chromeStrength = intensity * 0.78;
+
+                if (ht == "solid")
+                {
+                    string hex = ExtractJsonValue(tuning, "solid");
+                    Color raw = ParseHexColor(hex, Palette.Ground.Color);
+                    Color tinted = BlendColor(frameBase, raw, chromeStrength);
+                    Color distinctive = BlendColor(tinted, shadeTarget, shadeDepth);
+                    Background = new SolidColorBrush(distinctive);
+                    _topTabBarBorder.Background = Brushes.Transparent;
+                    _sidebarBorder.Background = Brushes.Transparent;
+                    return;
+                }
+                else if (ht == "gradient")
+                {
+                    string hexA = ExtractJsonValue(tuning, "gradientA");
+                    string hexB = ExtractJsonValue(tuning, "gradientB");
+                    Color rawA = ParseHexColor(hexA, Palette.Ground.Color);
+                    Color rawB = ParseHexColor(hexB, Palette.Frame.Color);
+                    Color ca = BlendColor(BlendColor(frameBase, rawA, chromeStrength), shadeTarget, shadeDepth);
+                    Color cb = BlendColor(BlendColor(frameBase, rawB, chromeStrength), shadeTarget, shadeDepth);
+                    double angle = 150.0;
+                    var am = Regex.Match(tuning, "\"angle\"\\s*:\\s*([0-9\\.]+)");
+                    if (am.Success) double.TryParse(am.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out angle);
+                    Background = new LinearGradientBrush(ca, cb, angle);
+                    _topTabBarBorder.Background = Brushes.Transparent;
+                    _sidebarBorder.Background = Brushes.Transparent;
+                    return;
+                }
+            }
+
             Background = Palette.Frame;
             _topTabBarBorder.Background = Palette.Frame;
             _sidebarBorder.Background = Palette.Frame;
@@ -3413,6 +3556,7 @@ namespace SearchBrowser
                         Store.Prefs.HomeShuffle = shuf;
                         Store.SavePrefs();
                         ApplyChromeThemeBrush();
+                        RefreshNativeBlankStageVisuals();
                         foreach (var bt in _allTabs)
                         {
                             if (bt.Url == "about:blank" && bt.IsWebViewInitialized) bt.RenderBlankWall();
@@ -3839,7 +3983,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0026";
+            const string currentVersion = "0.0027";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -9340,30 +9484,337 @@ namespace SearchBrowser
             }
         }
 
+        private static string FormatDownloadBytes(long bytes)
+        {
+            if (bytes < 1024) return bytes + " B";
+            double kb = bytes / 1024.0;
+            if (kb < 1024) return kb.ToString("0.0") + " KB";
+            double mb = kb / 1024.0;
+            if (mb < 1024) return mb.ToString("0.0") + " MB";
+            return (mb / 1024.0).ToString("0.00") + " GB";
+        }
+
+        private static string FormatDownloadWhen(long ticksUtc)
+        {
+            if (ticksUtc <= 0) return "Just now";
+            var dt = new DateTime(ticksUtc, DateTimeKind.Utc).ToLocalTime();
+            var diff = DateTime.Now - dt;
+            if (diff.TotalSeconds < 60) return "Just now";
+            if (diff.TotalMinutes < 60) return ((int)diff.TotalMinutes) + "m ago";
+            if (dt.Date == DateTime.Today) return dt.ToString("HH:mm");
+            if (dt.Date == DateTime.Today.AddDays(-1)) return "Yesterday";
+            return dt.ToString("MMM d");
+        }
+
+        private string GetEffectiveDownloadsFolder()
+        {
+            string dl = Store.Prefs != null ? Store.Prefs.DownloadsFolder : "";
+            if (string.IsNullOrWhiteSpace(dl) || dl == "~\\Downloads")
+                dl = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            if (!Directory.Exists(dl))
+                dl = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            return dl;
+        }
+
         private void ShowDownloadsDrawer()
         {
-            _drawerTitle.Text = "Downloads (Ctrl+Shift+J)";
-            _drawerContent.Children.Clear();
+            LoadDownloadsHistory();
+            _isDownloadsDrawerOpen = true;
+            _drawerTitle.Text = "Downloads";
             SetDrawerVisible(true);
+            RenderDownloadsDrawerContent();
+        }
 
-            if (Downloads.Count == 0)
+        private void RenderDownloadsDrawerContent()
+        {
+            _drawerContent.Children.Clear();
+
+            // Top action bar: Open Downloads Folder + Clear list
+            var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var openFolderBtn = CreateQuietButton("Open Downloads Folder", "Open the Downloads folder in Explorer", () =>
             {
-                _drawerContent.Children.Add(CreateMutedNote("No downloads in this session yet."));
+                try { Process.Start("explorer.exe", GetEffectiveDownloadsFolder()); } catch { }
+            });
+            DockPanel.SetDock(openFolderBtn, Dock.Left);
+            topBar.Children.Add(openFolderBtn);
+
+            var activeList = Downloads.Where(d => d.State == "Downloading..." || d.State == "Paused" || d.State == "Interrupted").ToList();
+            var completedList = Downloads.Where(d => d.State == "Completed").ToList();
+
+            if (completedList.Count > 0)
+            {
+                var clearBtn = CreateQuietButton("Clear list", "Clearing the list leaves the files where they are", () =>
+                {
+                    Downloads.RemoveAll(d => d.State == "Completed");
+                    SaveDownloadsHistory();
+                    RenderDownloadsDrawerContent();
+                    UpdateFooterButtons();
+                });
+                DockPanel.SetDock(clearBtn, Dock.Right);
+                topBar.Children.Add(clearBtn);
+            }
+            _drawerContent.Children.Add(topBar);
+
+            if (activeList.Count == 0 && completedList.Count == 0)
+            {
+                var emptyCard = new Border
+                {
+                    Background = Palette.Wash,
+                    BorderBrush = Palette.Hairline,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(16, 18, 16, 18),
+                    Margin = new Thickness(0, 4, 0, 8)
+                };
+                emptyCard.Child = new TextBlock
+                {
+                    Text = "Nothing downloaded yet.",
+                    FontSize = 13,
+                    Foreground = Palette.Muted,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                };
+                _drawerContent.Children.Add(emptyCard);
+                _drawerContent.Children.Add(CreateMutedNote("Files land in " + Path.GetFileName(GetEffectiveDownloadsFolder())));
                 return;
             }
 
-            foreach (var d in Downloads)
+            // Section 1: CURRENT DOWNLOADS (matches upstream Recall.swift FetchRow)
+            if (activeList.Count > 0)
             {
-                var cap = d;
-                string progress = d.TotalBytes > 0
-                    ? (d.ReceivedBytes / 1024) + " KB / " + (d.TotalBytes / 1024) + " KB"
-                    : (d.ReceivedBytes / 1024) + " KB";
-                AddListRow(d.FileName, d.State + " · " + progress, "Show in Explorer", () =>
+                AddSectionHeader("CURRENT DOWNLOADS");
+                var activeCard = new Border
                 {
-                    if (File.Exists(cap.ResultPath))
-                        Process.Start("explorer.exe", "/select,\"" + cap.ResultPath + "\"");
-                });
+                    Background = Palette.Wash,
+                    BorderBrush = Palette.Hairline,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    ClipToBounds = true,
+                    Margin = new Thickness(0, 0, 0, 10)
+                };
+                var activeStack = new StackPanel();
+                for (int i = 0; i < activeList.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        activeStack.Children.Add(new Border { Height = 1, Background = Palette.Hairline });
+                    }
+                    var cap = activeList[i];
+                    var row = new Grid { Margin = new Thickness(14, 10, 14, 10) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                    string iconGlyph = cap.State == "Paused" ? "⏸" : (cap.State == "Interrupted" ? "!" : "↓");
+                    var iconTxt = new TextBlock
+                    {
+                        Text = iconGlyph,
+                        FontSize = 13,
+                        Foreground = Palette.Muted,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Margin = new Thickness(0, 1, 0, 0)
+                    };
+                    Grid.SetColumn(iconTxt, 0);
+                    row.Children.Add(iconTxt);
+
+                    var body = new StackPanel();
+                    body.Children.Add(new TextBlock
+                    {
+                        Text = string.IsNullOrEmpty(cap.FileName) ? "Download" : cap.FileName,
+                        FontSize = 13,
+                        Foreground = Palette.Ink,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+
+                    var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
+                    if (cap.TotalBytes > 0 && cap.State != "Interrupted")
+                    {
+                        double frac = Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes));
+                        var track = new Border
+                        {
+                            Width = 68,
+                            Height = 3,
+                            CornerRadius = new CornerRadius(1.5),
+                            Background = Palette.Hairline,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(0, 0, 8, 0),
+                            HorizontalAlignment = HorizontalAlignment.Left
+                        };
+                        var fill = new Border
+                        {
+                            Width = Math.Max(3, 68 * frac),
+                            Height = 3,
+                            CornerRadius = new CornerRadius(1.5),
+                            Background = Palette.Ink,
+                            Opacity = 0.65,
+                            HorizontalAlignment = HorizontalAlignment.Left
+                        };
+                        track.Child = fill;
+                        statusRow.Children.Add(track);
+                    }
+
+                    string stateLbl = cap.State == "Downloading..." ? "Downloading" : (cap.State == "Interrupted" ? "Failed" : cap.State);
+                    string bytesTxt = cap.TotalBytes > 0
+                        ? FormatDownloadBytes(cap.ReceivedBytes) + " of " + FormatDownloadBytes(cap.TotalBytes)
+                        : FormatDownloadBytes(cap.ReceivedBytes) + " downloaded";
+                    statusRow.Children.Add(new TextBlock
+                    {
+                        Text = stateLbl + " · " + bytesTxt,
+                        FontSize = 11.5,
+                        Foreground = Palette.Muted,
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                    body.Children.Add(statusRow);
+
+                    var controlsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+                    if (cap.Operation != null && cap.State == "Downloading...")
+                    {
+                        controlsRow.Children.Add(CreateQuietButton("Cancel", "Cancel download", () =>
+                        {
+                            try { cap.Operation.Cancel(); } catch { }
+                            cap.State = "Interrupted";
+                            cap.Operation = null;
+                            SaveDownloadsHistory();
+                            RenderDownloadsDrawerContent();
+                            UpdateFooterButtons();
+                        }));
+                    }
+                    else
+                    {
+                        controlsRow.Children.Add(CreateQuietButton("Remove", "Remove from list", () =>
+                        {
+                            Downloads.Remove(cap);
+                            SaveDownloadsHistory();
+                            RenderDownloadsDrawerContent();
+                            UpdateFooterButtons();
+                        }));
+                    }
+                    body.Children.Add(controlsRow);
+
+                    Grid.SetColumn(body, 1);
+                    row.Children.Add(body);
+                    activeStack.Children.Add(row);
+                }
+                activeCard.Child = activeStack;
+                _drawerContent.Children.Add(activeCard);
             }
+
+            // Section 2: COMPLETED (matches upstream Recall.swift KeptRow)
+            if (completedList.Count > 0)
+            {
+                AddSectionHeader("COMPLETED");
+                var compCard = new Border
+                {
+                    Background = Palette.Wash,
+                    BorderBrush = Palette.Hairline,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    ClipToBounds = true,
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+                var compStack = new StackPanel();
+                for (int i = 0; i < completedList.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        compStack.Children.Add(new Border { Height = 1, Background = Palette.Hairline });
+                    }
+                    var cap = completedList[i];
+                    bool exists = !string.IsNullOrEmpty(cap.ResultPath) && File.Exists(cap.ResultPath);
+
+                    var rowBorder = new Border
+                    {
+                        Background = Brushes.Transparent,
+                        Padding = new Thickness(14, 9, 14, 9),
+                        Cursor = exists ? Cursors.Hand : Cursors.Arrow
+                    };
+
+                    var dock = new DockPanel();
+                    var hoverBtns = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Visibility = Visibility.Collapsed
+                    };
+                    if (exists)
+                    {
+                        hoverBtns.Children.Add(CreateQuietButton("Show in Explorer", "Reveal file in Explorer", () =>
+                        {
+                            try { Process.Start("explorer.exe", "/select,\"" + cap.ResultPath + "\""); } catch { }
+                        }));
+                    }
+                    hoverBtns.Children.Add(CreateQuietButton("Remove", "Remove from list", () =>
+                    {
+                        Downloads.Remove(cap);
+                        SaveDownloadsHistory();
+                        RenderDownloadsDrawerContent();
+                        UpdateFooterButtons();
+                    }));
+                    DockPanel.SetDock(hoverBtns, Dock.Right);
+                    dock.Children.Add(hoverBtns);
+
+                    var leftGrid = new Grid();
+                    leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                    leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                    var docIcon = new TextBlock
+                    {
+                        Text = exists ? "📄" : "⋯",
+                        FontSize = 12.5,
+                        Foreground = exists ? Palette.Muted : Palette.Faint,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    Grid.SetColumn(docIcon, 0);
+                    leftGrid.Children.Add(docIcon);
+
+                    var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                    textStack.Children.Add(new TextBlock
+                    {
+                        Text = string.IsNullOrEmpty(cap.FileName) ? "File" : cap.FileName,
+                        FontSize = 13,
+                        Foreground = exists ? Palette.Ink : Palette.Faint,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    string sub = string.IsNullOrEmpty(cap.Host)
+                        ? FormatDownloadWhen(cap.TimestampTicks)
+                        : (cap.Host + " · " + FormatDownloadWhen(cap.TimestampTicks));
+                    if (cap.TotalBytes > 0) sub += " · " + FormatDownloadBytes(cap.TotalBytes);
+                    textStack.Children.Add(new TextBlock
+                    {
+                        Text = sub,
+                        FontSize = 11.5,
+                        Foreground = Palette.Muted,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    Grid.SetColumn(textStack, 1);
+                    leftGrid.Children.Add(textStack);
+
+                    dock.Children.Add(leftGrid);
+                    rowBorder.Child = dock;
+
+                    rowBorder.MouseEnter += (s, e) =>
+                    {
+                        rowBorder.Background = Palette.Hover;
+                        hoverBtns.Visibility = Visibility.Visible;
+                    };
+                    rowBorder.MouseLeave += (s, e) =>
+                    {
+                        rowBorder.Background = Brushes.Transparent;
+                        hoverBtns.Visibility = Visibility.Collapsed;
+                    };
+                    if (exists)
+                    {
+                        rowBorder.MouseLeftButtonUp += (s, e) =>
+                        {
+                            try { Process.Start(new ProcessStartInfo(cap.ResultPath) { UseShellExecute = true }); } catch { }
+                        };
+                    }
+
+                    compStack.Children.Add(rowBorder);
+                }
+                compCard.Child = compStack;
+                _drawerContent.Children.Add(compCard);
+            }
+
+            _drawerContent.Children.Add(CreateMutedNote("Clearing the list leaves the files where they are"));
         }
 
         // UI Helpers

@@ -529,6 +529,7 @@ namespace SearchBrowser
                     }
                     catch { }
                 }
+                e.Handled = true;
                 MainWindow.RecordDownload(e.DownloadOperation);
             };
 
