@@ -127,6 +127,16 @@ namespace SearchBrowser
             {
                 rec.ReceivedBytes = op.BytesReceived;
                 rec.TotalBytes = (long)(op.TotalBytesToReceive ?? 0);
+                if (op.State == CoreWebView2DownloadState.Completed ||
+                    (rec.TotalBytes > 0 && rec.ReceivedBytes >= rec.TotalBytes && !string.IsNullOrEmpty(rec.ResultPath) && File.Exists(rec.ResultPath)))
+                {
+                    rec.State = "Completed";
+                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
+                    rec.Operation = null;
+                    SaveDownloadsHistory();
+                    if (DownloadsUpdated != null) DownloadsUpdated();
+                    return;
+                }
                 var now = DateTime.UtcNow;
                 if ((now - _lastDownloadNotifyUtc).TotalMilliseconds >= 250)
                 {
@@ -142,6 +152,7 @@ namespace SearchBrowser
                 {
                     rec.State = "Completed";
                     rec.ReceivedBytes = rec.TotalBytes > 0 ? rec.TotalBytes : op.BytesReceived;
+                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
                     rec.Operation = null;
                     SaveDownloadsHistory();
                     if (DownloadToastRequested != null) DownloadToastRequested("Saved " + rec.FileName);
@@ -149,11 +160,19 @@ namespace SearchBrowser
                 else
                 {
                     rec.State = "Interrupted";
+                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
                     rec.Operation = null;
                     SaveDownloadsHistory();
                 }
                 if (DownloadsUpdated != null) DownloadsUpdated();
             };
+            if (op.State == CoreWebView2DownloadState.Completed)
+            {
+                rec.State = "Completed";
+                rec.TimestampTicks = DateTime.UtcNow.Ticks;
+                rec.Operation = null;
+                SaveDownloadsHistory();
+            }
             if (DownloadToastRequested != null) DownloadToastRequested("Downloading " + rec.FileName + "…");
             if (DownloadsUpdated != null) DownloadsUpdated();
         }
@@ -4179,7 +4198,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0044";
+            const string currentVersion = "0.0045";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5199,7 +5218,11 @@ namespace SearchBrowser
                 ? Downloads.FirstOrDefault(d => d.State == "Completed" && (DateTime.UtcNow.Ticks - d.TimestampTicks) < TimeSpan.FromSeconds(5).Ticks)
                 : null;
             var target = active ?? recentDone;
-            if (target == null) return;
+            if (target == null)
+            {
+                _downloadLiveCard.Visibility = Visibility.Collapsed;
+                return;
+            }
 
             bool isDone = target.State == "Completed";
             _downloadLiveName.Text = string.IsNullOrEmpty(target.FileName) ? "Downloading..." : target.FileName;
