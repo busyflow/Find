@@ -117,40 +117,40 @@ namespace SearchBrowser
             }
             else
             {
-                // Exact light tokens (tokens.css:8-46, 185-194)
-                Ground = Freeze(Color.FromRgb(255, 255, 255));       // #FFFFFF
-                Frame = Freeze(Color.FromRgb(244, 244, 244));        // #F4F4F4
-                Ink = Freeze(Color.FromRgb(23, 23, 23));             // #171717
-                Muted = Freeze(Color.FromRgb(140, 140, 140));        // #8C8C8C
-                Faint = Freeze(Color.FromRgb(212, 212, 212));        // #D4D4D4
-                Hairline = Freeze(Color.FromRgb(232, 232, 232));     // #E8E8E8
-                Wash = Freeze(Color.FromRgb(239, 239, 239));         // #EFEFEF
-                Hover = Freeze(Color.FromRgb(246, 246, 246));        // #F6F6F6
-                Safe = Freeze(Color.FromRgb(20, 128, 61));           // #14803D
+                // Porcelain Daylight light tokens — crisp, luminous, high-contrast in bright sunlight
+                Ground = Freeze(Color.FromRgb(252, 252, 253));       // #FCFCFD (porcelain white)
+                Frame = Freeze(Color.FromRgb(236, 238, 242));        // #ECEEF2 (crisp pearl frame)
+                Ink = Freeze(Color.FromRgb(24, 26, 31));             // #181A1F (rich graphite ink)
+                Muted = Freeze(Color.FromRgb(82, 88, 102));          // #525866 (clear slate muted)
+                Faint = Freeze(Color.FromRgb(122, 130, 145));        // #7A8291 (readable sleeping/subtle)
+                Hairline = Freeze(Color.FromRgb(212, 216, 224));     // #D4D8E0 (crisp outlines & rules)
+                Wash = Freeze(Color.FromRgb(228, 231, 237));         // #E4E7ED (tactile pills & tiles)
+                Hover = Freeze(Color.FromRgb(234, 237, 242));        // #EAEDF2
+                Safe = Freeze(Color.FromRgb(18, 128, 61));           // #12803D
                 Unsafe = Freeze(Color.FromRgb(181, 84, 10));         // #B5540A
-                CardSurface = Ground;                                // #FFFFFF
-                OverlayScrim = Freeze(Color.FromArgb(189, 255, 255, 255)); // 74%
+                CardSurface = Ground;                                // #FCFCFD
+                OverlayScrim = Freeze(Color.FromArgb(196, 244, 246, 249)); // 77%
 
-                FrameWash = Freeze(Color.FromArgb(16, 0, 0, 0));     // .0628
-                FrameHover = Freeze(Color.FromArgb(11, 0, 0, 0));    // .0419
-                FrameTile = Freeze(Color.FromArgb(8, 0, 0, 0));      // .0314
-                FramePinLive = Freeze(Color.FromArgb(25, 0, 0, 0));  // .0995
-                FrameMuted = Freeze(Color.FromArgb(108, 0, 0, 0));   // .4241
-                FrameFaint = Freeze(Color.FromArgb(33, 0, 0, 0));    // .1309
+                FrameWash = Freeze(Color.FromArgb(26, 24, 26, 31));    // .10 active tab pill
+                FrameHover = Freeze(Color.FromArgb(17, 24, 26, 31));   // .067 hover
+                FrameTile = Freeze(Color.FromArgb(19, 24, 26, 31));    // .075 pinned tile
+                FramePinLive = Freeze(Color.FromArgb(36, 24, 26, 31)); // .14 active pinned tile
+                FrameMuted = Freeze(Color.FromArgb(173, 24, 26, 31));  // .68 clear chrome icons & labels
+                FrameFaint = Freeze(Color.FromArgb(122, 24, 26, 31));  // .48 clearly legible sleeping tabs
 
-                InkHoverText = Freeze(Color.FromArgb(179, 23, 23, 23));    // .70
-                InkMarkBg = Freeze(Color.FromArgb(15, 23, 23, 23));        // .06
-                InkCloseDisc = Freeze(Color.FromArgb(18, 23, 23, 23));     // .07
-                InkGhostEdge = Freeze(Color.FromArgb(41, 23, 23, 23));     // .16
-                InkPickedOutline = Freeze(Color.FromArgb(89, 23, 23, 23)); // .35
-                CardEdge = Freeze(Color.FromArgb(20, 0, 0, 0));            // .08
+                InkHoverText = Freeze(Color.FromArgb(204, 24, 26, 31));    // .80
+                InkMarkBg = Freeze(Color.FromArgb(20, 24, 26, 31));        // .08
+                InkCloseDisc = Freeze(Color.FromArgb(26, 24, 26, 31));     // .10
+                InkGhostEdge = Freeze(Color.FromArgb(56, 24, 26, 31));     // .22
+                InkPickedOutline = Freeze(Color.FromArgb(108, 24, 26, 31));// .42
+                CardEdge = Freeze(Color.FromArgb(36, 24, 26, 31));         // .14 crisp card border
 
-                MenuBg = Freeze(Color.FromArgb(247, 246, 246, 246));       // rgba(246,246,246,.97)
-                MenuBorder = Freeze(Color.FromArgb(66, 0, 0, 0));          // .26
-                MenuHot = Freeze(Color.FromArgb(16, 0, 0, 0));             // .063
-                MenuSep = Freeze(Color.FromArgb(26, 0, 0, 0));             // .10
-                MenuSecondary = Freeze(Color.FromArgb(128, 0, 0, 0));      // .50
-                CloseHoverBg = Freeze(Color.FromArgb(31, 196, 43, 28));    // .12
+                MenuBg = Freeze(Color.FromArgb(250, 250, 251, 253));       // rgba(250,251,253,.98)
+                MenuBorder = Freeze(Color.FromArgb(66, 24, 26, 31));       // .26
+                MenuHot = Freeze(Color.FromArgb(22, 24, 26, 31));          // .086
+                MenuSep = Freeze(Color.FromArgb(36, 24, 26, 31));          // .14
+                MenuSecondary = Freeze(Color.FromArgb(153, 24, 26, 31));   // .60
+                CloseHoverBg = Freeze(Color.FromArgb(36, 196, 43, 28));    // .14
                 CloseHoverFg = Freeze(Color.FromRgb(196, 43, 28));         // #C42B1C
             }
         }
