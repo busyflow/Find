@@ -603,16 +603,16 @@ namespace SearchBrowser
             _spaceTitleText = new TextBlock();
             _spaceDotsPanel = new StackPanel();
 
-            // Sleek 34px pill AddressLine at top of sidebar column with search icon & Site Settings button
+            // Sleek 38px rounded-pill AddressLine at top of sidebar column with search icon & Site Settings button
             _alwaysAddressBar = new Border
             {
-                Height = 34,
-                CornerRadius = new CornerRadius(11),
+                Height = 38,
+                CornerRadius = new CornerRadius(14),
                 Background = Palette.FrameTile,
                 BorderBrush = Palette.Hairline,
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(0, 0, 0, 8),
-                Padding = new Thickness(10, 0, 6, 0),
+                Padding = new Thickness(12, 0, 7, 0),
                 Visibility = Visibility.Collapsed
             };
             var addrLineGrid = new Grid();
@@ -622,10 +622,10 @@ namespace SearchBrowser
             var addrSearchIcon = new TextBlock
             {
                 Text = "⌕",
-                FontSize = 14,
+                FontSize = 16.5,
                 Foreground = Palette.FrameMuted,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 1)
+                Margin = new Thickness(0, 0, 7, 1)
             };
             Grid.SetColumn(addrSearchIcon, 0);
             addrLineGrid.Children.Add(addrSearchIcon);
@@ -670,14 +670,14 @@ namespace SearchBrowser
 
             _alwaysAddressSiteBtn = new Border
             {
-                Width = 22,
-                Height = 22,
-                CornerRadius = new CornerRadius(6),
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(8),
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand,
                 ToolTip = "Site Settings",
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = VectorIcons.Draw(VectorIcons.SlidersPath, Palette.FrameMuted, 11, 1.45)
+                Child = VectorIcons.Draw(VectorIcons.SlidersPath, Palette.FrameMuted, 13, 1.55)
             };
             _alwaysAddressSiteBtn.MouseEnter += (s, e) => _alwaysAddressSiteBtn.Background = Palette.FrameWash;
             _alwaysAddressSiteBtn.MouseLeave += (s, e) => _alwaysAddressSiteBtn.Background = Brushes.Transparent;
@@ -4262,7 +4262,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0047";
+            const string currentVersion = "0.0048";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5674,11 +5674,11 @@ namespace SearchBrowser
             {
                 _pageCardBorder.CornerRadius = new CornerRadius(10);
                 if (Store.Prefs.SidebarCollapsed)
-                    _pageCardBorder.Margin = new Thickness(8, 0, 8, 8);
+                    _pageCardBorder.Margin = new Thickness(10, 0, 10, 10);
                 else if (isRight)
-                    _pageCardBorder.Margin = new Thickness(8, 0, 0, 8);
+                    _pageCardBorder.Margin = new Thickness(10, 0, 0, 10);
                 else
-                    _pageCardBorder.Margin = new Thickness(0, 0, 8, 8);
+                    _pageCardBorder.Margin = new Thickness(0, 0, 10, 10);
                 _pageCardBorder.BorderThickness = new Thickness(1);
             }
             else
