@@ -2713,12 +2713,13 @@ namespace SearchBrowser
                 Text = PickBlankGreeting(),
                 FontFamily = new FontFamily("Georgia, Cambria, Serif"),
                 FontStyle = FontStyles.Italic,
-                FontSize = 18,
-                Foreground = Palette.Muted,
-                Opacity = 0.78,
+                FontSize = 46,
+                Foreground = Palette.Ink,
+                Opacity = 0.88,
+                TextWrapping = TextWrapping.Wrap,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 18),
+                Margin = new Thickness(0, 0, 0, 26),
                 IsHitTestVisible = false
             };
             centerStack.Children.Add(_blankGreetingText);
@@ -2898,7 +2899,7 @@ namespace SearchBrowser
             _blankFieldCard.BorderBrush = Palette.Hairline;
             if (_blankGreetingText != null)
             {
-                _blankGreetingText.Foreground = Palette.Muted;
+                _blankGreetingText.Foreground = Palette.Ink;
                 if (clearInput) _blankGreetingText.Text = PickBlankGreeting();
             }
             _blankInput.Foreground = Palette.Ink;
@@ -4178,7 +4179,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0041";
+            const string currentVersion = "0.0042";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
