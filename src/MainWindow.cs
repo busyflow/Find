@@ -3906,6 +3906,32 @@ namespace SearchBrowser
                 case "openSetupWizard":
                     CreateAndSelectTab("search://setup", false, false);
                     break;
+                case "applyGradientPreset":
+                    {
+                        if (string.Equals(arg, "off", StringComparison.OrdinalIgnoreCase))
+                        {
+                            Store.Prefs.HomeThemeId = "off";
+                            Store.SavePrefs();
+                            ApplyChromeThemeBrush();
+                            RefreshNativeBlankStageVisuals();
+                            settingsTab.RenderSettingsTab("themes", scrollY);
+                        }
+                        else
+                        {
+                            var parts = (arg ?? "").Split('|');
+                            if (parts.Length >= 4)
+                            {
+                                Store.Prefs.Appearance = parts[0];
+                                Store.Prefs.HomeThemeId = "gradient";
+                                Store.Prefs.HomeTuningJson = "{\"gradientA\":\"" + parts[1] + "\",\"gradientB\":\"" + parts[2] + "\",\"angle\":" + parts[3] + ",\"intensity\":0.92}";
+                                Store.SavePrefs();
+                                ApplyLayoutPreferences(false);
+                                RefreshNativeBlankStageVisuals();
+                                settingsTab.RenderSettingsTab("themes", scrollY);
+                            }
+                        }
+                    }
+                    break;
                 case "newProfile":
                     CycleSpace((Store.Spaces.FindIndex(s => s.Id == Store.Prefs.ActiveSpaceId) + 1) % Math.Max(1, Store.Spaces.Count));
                     settingsTab.RenderSettingsTab("spaces");
@@ -4198,7 +4224,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0045";
+            const string currentVersion = "0.0046";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;

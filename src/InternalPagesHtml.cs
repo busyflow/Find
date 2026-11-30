@@ -1215,6 +1215,67 @@ namespace SearchBrowser
       </div>
 
       <div class='st-group'>
+        <div class='st-group-head'>ATMOSPHERE PRESETS (OPTIONAL GRADIENTS)</div>
+        <div class='card-st'>
+          <div class='sr'>
+            <div class='sr-main'>
+              <div class='sr-tile'><svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='5.5'/><path d='M8 2.5v11'/></svg></div>
+              <div class='sr-words'><div class='sr-title'>Gradient Presets</div><div class='sr-detail'>Give Search a rich atmospheric gradient across the sidebar, top bar, and New Tab — or stay minimal</div></div>
+              <div class='sr-control'><button class='pill-st' onclick=""act('applyGradientPreset','off')"">Minimal (Off)</button></div>
+            </div>
+            <div class='sr-wide'>
+              <div style='font-size:11px;font-weight:600;color:var(--muted);margin:6px 0 6px;letter-spacing:.04em'>DARK GRADIENTS</div>
+              <div style='display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px'>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#163038|#0B151B|145')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(145deg,#163038,#0B151B);border:1px solid rgba(255,255,255,0.12)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Deep Ocean</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#173026|#0D1814|150')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(150deg,#173026,#0D1814);border:1px solid rgba(255,255,255,0.12)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Forest Mist</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#2B1E3D|#13101D|140')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(140deg,#2B1E3D,#13101D);border:1px solid rgba(255,255,255,0.12)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Twilight Plum</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#162642|#0C1220|145')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(145deg,#162642,#0C1220);border:1px solid rgba(255,255,255,0.12)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Midnight Cobalt</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#36201A|#171112|140')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(140deg,#36201A,#171112);border:1px solid rgba(255,255,255,0.12)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Warm Ember</span>
+                </button>
+              </div>
+              <div style='font-size:11px;font-weight:600;color:var(--muted);margin:4px 0 6px;letter-spacing:.04em'>LIGHT GRADIENTS</div>
+              <div style='display:grid;grid-template-columns:repeat(5,1fr);gap:8px'>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Light|#D6E4F5|#EEF3FA|145')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(145deg,#D6E4F5,#EEF3FA);border:1px solid rgba(0,0,0,0.10)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Morning Sky</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Light|#D5EAE0|#EDF6F1|150')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(150deg,#D5EAE0,#EDF6F1);border:1px solid rgba(0,0,0,0.10)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Sage Dew</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Light|#F5DFD6|#FAF0EB|140')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(140deg,#F5DFD6,#FAF0EB);border:1px solid rgba(0,0,0,0.10)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Peach Dawn</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Light|#E5DDF6|#F3EFFA|145')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(145deg,#E5DDF6,#F3EFFA);border:1px solid rgba(0,0,0,0.10)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Lavender Mist</span>
+                </button>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Light|#D2E8F0|#ECF5F8|150')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(150deg,#D2E8F0,#ECF5F8);border:1px solid rgba(0,0,0,0.10)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Arctic Breeze</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class='st-group'>
         <div class='st-group-head'>HOME BACKGROUND</div>
         <div class='card-st'>
           <div class='sr'>
@@ -2025,7 +2086,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0045</div>
+                <div class='sr-title'>Search for Windows — v0.0046</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>
