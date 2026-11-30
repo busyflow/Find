@@ -2715,7 +2715,7 @@ namespace SearchBrowser
                 FontStyle = FontStyles.Italic,
                 FontSize = 46,
                 Foreground = Palette.Ink,
-                Opacity = 0.88,
+                Opacity = 0.58,
                 TextWrapping = TextWrapping.Wrap,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
@@ -4179,7 +4179,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0042";
+            const string currentVersion = "0.0043";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
