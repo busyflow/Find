@@ -158,7 +158,7 @@ namespace SearchBrowser
                 "--disable-speech-api " +
                 "--disable-print-preview " +
                 "--enable-features=QuickIntensiveWakeUpThrottlingAfterLoading " +
-                "--disable-features=BackForwardCache,Prerender2,InterestFeedContentSuggestions,OptimizationHints,OptimizationGuideModelDownloading,MediaRouter,PrivacySandboxAdsAPIsOverride,BrowsingTopics,AttributionReportingCrossAppWeb,AutofillServerCommunication,CertificateTransparencyComponentUpdater,LiveCaption,msEdgeCollections,msEdgeSidebarV2,msEdgeDiscover,msEdgeShopping,msEdgeHistorySync,msEdgeAutofill,msEdgeWorkspaces,msEdgeSplitScreen,msEdgeDrop,msEdgeWallet,msEdgeMiniMenu,msEdgeReadAloud,msEdgeTranslate,PreloadMediaEngagementData";
+                "--disable-features=InterestFeedContentSuggestions,OptimizationHints,OptimizationGuideModelDownloading,MediaRouter,PrivacySandboxAdsAPIsOverride,BrowsingTopics,AttributionReportingCrossAppWeb,AutofillServerCommunication,CertificateTransparencyComponentUpdater,LiveCaption,msEdgeCollections,msEdgeSidebarV2,msEdgeDiscover,msEdgeShopping,msEdgeHistorySync,msEdgeAutofill,msEdgeWorkspaces,msEdgeSplitScreen,msEdgeDrop,msEdgeWallet,msEdgeMiniMenu,msEdgeReadAloud,msEdgeTranslate,PreloadMediaEngagementData";
             if (blockWebRtcLeaks)
                 args += " --force-webrtc-ip-handling-policy=disable_non_proxied_udp";
             return args;

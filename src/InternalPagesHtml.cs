@@ -857,6 +857,17 @@ namespace SearchBrowser
       </div>
 
       <div class='st-group'>
+        <div class='st-group-head'>SETUP &amp; IMPORT</div>
+        <div class='card-st'>
+          <div class='sr'><div class='sr-main'>
+            <div class='sr-tile'><svg viewBox='0 0 16 16'><path d='M8 2.5l1.6 3.6 3.9.4-2.9 2.6.9 3.9L8 11l-3.5 2 .9-3.9L2.5 6.5l3.9-.4z'/></svg></div>
+            <div class='sr-words'><div class='sr-title'>Setup Wizard</div><div class='sr-detail'>Tailor your look, tab layout, search engine, and import from Arc, Ardia, Opera GX, Chrome, Edge, Zen, or Firefox</div></div>
+            <div class='sr-control'><button class='pill-st filled' onclick=""act('openSetupWizard')"">Open Setup…</button></div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class='st-group'>
         <div class='st-group-head'>YOUR BROWSER</div>
         <div class='card-st'>
           <div class='sr'><div class='sr-main'>
@@ -2014,7 +2025,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0037</div>
+                <div class='sr-title'>Search for Windows — v0.0038</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>

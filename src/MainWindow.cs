@@ -50,6 +50,7 @@ namespace SearchBrowser
         private Border _downloadLiveTrack;
         private Border _downloadLiveFill;
         private DispatcherTimer _downloadLiveHideTimer;
+        private Border _pinsDividerLine;
 
         private static string DownloadsHistoryPath
         {
@@ -127,7 +128,7 @@ namespace SearchBrowser
                 rec.ReceivedBytes = op.BytesReceived;
                 rec.TotalBytes = (long)(op.TotalBytesToReceive ?? 0);
                 var now = DateTime.UtcNow;
-                if ((now - _lastDownloadNotifyUtc).TotalMilliseconds >= 120)
+                if ((now - _lastDownloadNotifyUtc).TotalMilliseconds >= 250)
                 {
                     _lastDownloadNotifyUtc = now;
                     if (DownloadsUpdated != null) DownloadsUpdated();
@@ -695,12 +696,13 @@ namespace SearchBrowser
             };
             DockPanel.SetDock(clearUnpinnedBtn, Dock.Right);
             _pinsDivider.Children.Add(clearUnpinnedBtn);
-            _pinsDivider.Children.Add(new Border
+            _pinsDividerLine = new Border
             {
                 Height = 1,
                 Background = Palette.Hairline,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            _pinsDivider.Children.Add(_pinsDividerLine);
             DockPanel.SetDock(_pinsDivider, Dock.Top);
             sidebarDock.Children.Add(_pinsDivider);
 
@@ -3801,6 +3803,9 @@ namespace SearchBrowser
                 case "openVaultDrawer":
                     ShowVaultDrawer();
                     break;
+                case "openSetupWizard":
+                    ShowSetupWizard();
+                    break;
                 case "newProfile":
                     CycleSpace((Store.Spaces.FindIndex(s => s.Id == Store.Prefs.ActiveSpaceId) + 1) % Math.Max(1, Store.Spaces.Count));
                     settingsTab.RenderSettingsTab("spaces");
@@ -4093,7 +4098,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0037";
+            const string currentVersion = "0.0038";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5094,6 +5099,7 @@ namespace SearchBrowser
                 _minBtn, _maxBtn, _closeBtn
             };
             foreach (var b in iconBtns) RetintChromeButton(b, Palette.FrameMuted);
+            if (_pinsDividerLine != null) _pinsDividerLine.Background = Palette.Hairline;
             if (_downloadLiveCard != null)
             {
                 _downloadLiveCard.Background = Palette.Ground;
@@ -5135,8 +5141,8 @@ namespace SearchBrowser
                 _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, dur) { EasingFunction = ease });
             }
 
-            _downloadLiveFill.BeginAnimation(FrameworkElement.WidthProperty,
-                new DoubleAnimation(Math.Max(8, trackW * frac), TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            _downloadLiveFill.BeginAnimation(FrameworkElement.WidthProperty, null);
+            _downloadLiveFill.Width = Math.Max(8, trackW * frac);
 
             if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
             if (isDone)
@@ -5304,9 +5310,12 @@ namespace SearchBrowser
 
                 string icoUrl = tab.FaviconUrl;
                 string host = Address.DisplayHost(tab.Url);
-                if ((string.IsNullOrEmpty(icoUrl) || icoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) && !string.IsNullOrEmpty(host) && tab.Url != null && tab.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                string fallbackIco = (!string.IsNullOrEmpty(host) && tab.Url != null && tab.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    ? ("https://www.google.com/s2/favicons?sz=64&domain=" + Uri.EscapeDataString(host))
+                    : "";
+                if ((string.IsNullOrEmpty(icoUrl) || icoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || icoUrl.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) || icoUrl.IndexOf("aternos.org", StringComparison.OrdinalIgnoreCase) >= 0) && !string.IsNullOrEmpty(fallbackIco))
                 {
-                    icoUrl = "https://www.google.com/s2/favicons?sz=64&domain=" + Uri.EscapeDataString(host);
+                    icoUrl = fallbackIco;
                 }
                 if (!string.IsNullOrEmpty(icoUrl) && icoUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                 {
@@ -5324,7 +5333,7 @@ namespace SearchBrowser
                             bmp.EndInit();
                             _faviconCache[icoUrl] = bmp;
                         }
-                        return new Image
+                        var img = new Image
                         {
                             Source = bmp,
                             Width = size,
@@ -5332,6 +5341,15 @@ namespace SearchBrowser
                             VerticalAlignment = VerticalAlignment.Center,
                             HorizontalAlignment = HorizontalAlignment.Center
                         };
+                        if (!string.IsNullOrEmpty(fallbackIco) && !string.Equals(icoUrl, fallbackIco, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string fb = fallbackIco;
+                            bmp.DownloadFailed += (ds, de) =>
+                            {
+                                try { img.Source = new BitmapImage(new Uri(fb)); } catch { }
+                            };
+                        }
+                        return img;
                     }
                     catch { }
                 }
@@ -9589,6 +9607,139 @@ namespace SearchBrowser
                 catch { }
             };
             clearTimer.Start();
+        }
+
+        private void ShowSetupWizard()
+        {
+            _drawerTitle.Text = "Setup";
+            _drawerContent.Children.Clear();
+            SetDrawerVisible(true);
+
+            // Header: small fancy cursive "welcome to" above bold "A Simpler Browser"
+            var hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 18) };
+            hero.Children.Add(new TextBlock
+            {
+                Text = "welcome to",
+                FontFamily = new FontFamily("Segoe Script, Georgia, Serif"),
+                FontStyle = FontStyles.Italic,
+                FontSize = 15,
+                Foreground = Palette.Muted,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            hero.Children.Add(new TextBlock
+            {
+                Text = "A Simpler Browser",
+                FontSize = 24,
+                FontWeight = FontWeights.Bold,
+                Foreground = Palette.Ink,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 2, 0, 4)
+            });
+            hero.Children.Add(new TextBlock
+            {
+                Text = "Tailor Search in a few clicks — optional, change anytime in Settings.",
+                FontSize = 12,
+                Foreground = Palette.Muted,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            _drawerContent.Children.Add(hero);
+
+            // 1. Appearance
+            AddSectionHeader("1. APPEARANCE & WINDOW BUTTONS");
+            var appRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            foreach (string mode in new[] { "Light", "Dark", "System" })
+            {
+                string m = mode;
+                string lbl = (Store.Prefs.Appearance == m ? "✓ " : "") + m;
+                appRow.Children.Add(CreatePillActionButton(lbl, () =>
+                {
+                    Store.Prefs.Appearance = m;
+                    Store.SavePrefs();
+                    ApplyLayoutPreferences();
+                    ShowSetupWizard();
+                }));
+            }
+            foreach (var wb in new[] { Tuple.Create("TrafficLights", "Traffic lights (Left)"), Tuple.Create("Inline", "Windows (Right)") })
+            {
+                var cap = wb;
+                bool active = (Store.Prefs.WindowButtonsStyle ?? "TrafficLights") == cap.Item1;
+                appRow.Children.Add(CreatePillActionButton((active ? "✓ " : "") + cap.Item2, () =>
+                {
+                    Store.Prefs.WindowButtonsStyle = cap.Item1;
+                    Store.SavePrefs();
+                    ApplyCaptionButtonStyle();
+                    ShowSetupWizard();
+                }));
+            }
+            _drawerContent.Children.Add(appRow);
+
+            // 2. Tab Layout & Search Engine
+            AddSectionHeader("2. TAB LAYOUT & SEARCH ENGINE");
+            var layRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            foreach (string lay in new[] { "Left", "Right", "Top", "IconsOnly" })
+            {
+                string l = lay;
+                bool active = string.Equals(Store.Prefs.TabLayout, l, StringComparison.OrdinalIgnoreCase);
+                layRow.Children.Add(CreatePillActionButton((active ? "✓ " : "") + (l == "IconsOnly" ? "Icons only" : l), () =>
+                {
+                    Store.Prefs.TabLayout = l;
+                    Store.SavePrefs();
+                    ApplyLayoutPreferences();
+                    ShowSetupWizard();
+                }));
+            }
+            var engines = new[]
+            {
+                Tuple.Create("Google", "https://www.google.com/search?q="),
+                Tuple.Create("DuckDuckGo", "https://duckduckgo.com/?q="),
+                Tuple.Create("Bing", "https://www.bing.com/search?q="),
+                Tuple.Create("Perplexity", "https://www.perplexity.ai/search?q="),
+                Tuple.Create("Kagi", "https://kagi.com/search?q=")
+            };
+            foreach (var eng in engines)
+            {
+                var cap = eng;
+                bool active = string.Equals(Store.Prefs.SearchEngineName, cap.Item1, StringComparison.OrdinalIgnoreCase);
+                layRow.Children.Add(CreatePillActionButton((active ? "✓ " : "") + cap.Item1, () =>
+                {
+                    Store.Prefs.SearchEngineName = cap.Item1;
+                    Store.Prefs.SearchEngineUrl = cap.Item2;
+                    Store.SavePrefs();
+                    ShowSetupWizard();
+                }));
+            }
+            _drawerContent.Children.Add(layRow);
+
+            // 3. Import from another browser
+            AddSectionHeader("3. BRING YOUR BOOKMARKS FROM ANOTHER BROWSER");
+            var importStatus = CreateMutedNote("Supports Arc, Ardia, Opera GX, Google Chrome, Microsoft Edge, Zen, and Firefox.");
+            var importRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
+            importRow.Children.Add(CreatePillActionButton("Import from Installed Browsers", () =>
+            {
+                var list = BrowserImporter.ImportFromInstalledBrowsers();
+                if (list.Count == 0)
+                    importStatus.Text = "No new bookmarks found in installed browser profiles.";
+                else
+                    importStatus.Text = "Imported: " + string.Join(", ", list.Select(x => x.BrowserName + " (" + x.BookmarksImported + ")"));
+            }));
+            _drawerContent.Children.Add(importRow);
+            _drawerContent.Children.Add(importStatus);
+
+            // Footer: Skip / Done
+            var footRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+            footRow.Children.Add(CreateQuietButton("Skip for now", "Close setup", () =>
+            {
+                Store.Prefs.SetupCompleted = true;
+                Store.SavePrefs();
+                SetDrawerVisible(false);
+            }));
+            footRow.Children.Add(CreatePillActionButton("Start Browsing", () =>
+            {
+                Store.Prefs.SetupCompleted = true;
+                Store.SavePrefs();
+                SetDrawerVisible(false);
+            }));
+            _drawerContent.Children.Add(footRow);
         }
 
         private void ShowVaultDrawer()

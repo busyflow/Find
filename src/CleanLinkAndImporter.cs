@@ -101,11 +101,13 @@ namespace SearchBrowser
 
             var candidates = new[]
             {
+                new { Name = "Arc", Path = Path.Combine(localAppData, @"Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4\LocalCache\Local\Arc\User Data\Default\Bookmarks") },
+                new { Name = "Ardia", Path = Path.Combine(localAppData, @"Ardia\User Data\Default\Bookmarks") },
+                new { Name = "Opera GX", Path = Path.Combine(appData, @"Opera Software\Opera GX Stable\Bookmarks") },
+                new { Name = "Opera", Path = Path.Combine(appData, @"Opera Software\Opera Stable\Bookmarks") },
                 new { Name = "Google Chrome", Path = Path.Combine(localAppData, @"Google\Chrome\User Data\Default\Bookmarks") },
                 new { Name = "Microsoft Edge", Path = Path.Combine(localAppData, @"Microsoft\Edge\User Data\Default\Bookmarks") },
-                new { Name = "Brave", Path = Path.Combine(localAppData, @"BraveSoftware\Brave-Browser\User Data\Default\Bookmarks") },
-                new { Name = "Arc", Path = Path.Combine(localAppData, @"Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4\LocalCache\Local\Arc\User Data\Default\Bookmarks") },
-                new { Name = "Opera", Path = Path.Combine(appData, @"Opera Software\Opera Stable\Bookmarks") }
+                new { Name = "Brave", Path = Path.Combine(localAppData, @"BraveSoftware\Brave-Browser\User Data\Default\Bookmarks") }
             };
 
             foreach (var c in candidates)
@@ -124,8 +126,62 @@ namespace SearchBrowser
                 }
             }
 
+            // Gecko-based browsers (Zen & Firefox) — scan profiles for bookmarkbackups JSON or bookmarks.html
+            var geckoRoots = new[]
+            {
+                new { Name = "Zen", Root = Path.Combine(appData, @"zen\Profiles") },
+                new { Name = "Firefox", Root = Path.Combine(appData, @"Mozilla\Firefox\Profiles") }
+            };
+            foreach (var g in geckoRoots)
+            {
+                if (!Directory.Exists(g.Root)) continue;
+                int count = 0;
+                try
+                {
+                    foreach (var prof in Directory.GetDirectories(g.Root))
+                    {
+                        string htmlPath = Path.Combine(prof, "bookmarks.html");
+                        if (File.Exists(htmlPath)) count += ImportHtmlBookmarksFile(htmlPath);
+                    }
+                }
+                catch { }
+                if (count > 0)
+                {
+                    results.Add(new ImportSummary { BrowserName = g.Name, BookmarksImported = count });
+                }
+            }
+
             Store.SaveBookmarks();
             return results;
+        }
+
+        public static int ImportHtmlBookmarksFile(string filePath)
+        {
+            int added = 0;
+            try
+            {
+                string html = File.ReadAllText(filePath, Encoding.UTF8);
+                var matches = Regex.Matches(html, "<A[^>]+HREF=\"(https?://[^\"]+)\"[^>]*>([^<]+)</A>", RegexOptions.IgnoreCase);
+                foreach (Match m in matches)
+                {
+                    string url = m.Groups[1].Value.Trim();
+                    string title = System.Net.WebUtility.HtmlDecode(m.Groups[2].Value).Trim();
+                    if (string.IsNullOrEmpty(url)) continue;
+                    if (!Store.Bookmarks.Any(b => string.Equals(b.Url, url, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        Store.Bookmarks.Add(new BookmarkItem
+                        {
+                            Id = Guid.NewGuid().ToString("N"),
+                            Title = string.IsNullOrEmpty(title) ? url : title,
+                            Url = url,
+                            DateIso = DateTime.UtcNow.ToString("o")
+                        });
+                        added++;
+                    }
+                }
+            }
+            catch { }
+            return added;
         }
 
         public static int ImportChromiumBookmarksFile(string filePath)
