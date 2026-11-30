@@ -38,6 +38,7 @@ namespace SearchBrowser
     {
         public static List<DownloadRecord> Downloads = new List<DownloadRecord>();
         public static event Action DownloadsUpdated;
+        public static event Action<string> DownloadToastRequested;
         private static bool _downloadsLoaded = false;
         private static DateTime _lastDownloadNotifyUtc = DateTime.MinValue;
         private bool _isDownloadsDrawerOpen = false;
@@ -134,6 +135,7 @@ namespace SearchBrowser
                     rec.ReceivedBytes = rec.TotalBytes > 0 ? rec.TotalBytes : op.BytesReceived;
                     rec.Operation = null;
                     SaveDownloadsHistory();
+                    if (DownloadToastRequested != null) DownloadToastRequested("Saved " + rec.FileName);
                 }
                 else
                 {
@@ -143,6 +145,7 @@ namespace SearchBrowser
                 }
                 if (DownloadsUpdated != null) DownloadsUpdated();
             };
+            if (DownloadToastRequested != null) DownloadToastRequested("Downloading " + rec.FileName + "…");
             if (DownloadsUpdated != null) DownloadsUpdated();
         }
 
@@ -370,6 +373,7 @@ namespace SearchBrowser
             LocationChanged += (s, e) => { RepositionFindPopup(); RepositionSplitClosePopup(); };
             SizeChanged += (s, e) => { RepositionFindPopup(); RepositionSplitClosePopup(); };
             LoadDownloadsHistory();
+            DownloadToastRequested += (msg) => Dispatcher.InvokeAsync(() => ShowSpaceToast(msg));
             DownloadsUpdated += () => Dispatcher.InvokeAsync(() =>
             {
                 UpdateFooterButtons();
@@ -4008,7 +4012,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0030";
+            const string currentVersion = "0.0031";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -7738,6 +7742,10 @@ namespace SearchBrowser
                     e.Handled = true;
                     return;
                 }
+
+                // Never intercept standard text-editing shortcuts (Ctrl+C/V/X/A/Z) without Shift
+                if (!shift && (k == Key.C || k == Key.V || k == Key.X || k == Key.A || k == Key.Z))
+                    return;
 
                 string keyStr = KeyToShortcutString(k);
                 if (!string.IsNullOrEmpty(keyStr))

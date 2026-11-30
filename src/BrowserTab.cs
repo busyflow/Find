@@ -231,7 +231,7 @@ namespace SearchBrowser
 
             // Configure clean, fast, quiet WebView2 settings
             core.Settings.AreDefaultScriptDialogsEnabled = true;
-            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = true;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
@@ -485,7 +485,8 @@ namespace SearchBrowser
                                    u.IndexOf("appleid.apple.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("login.microsoftonline.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("oauth", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                   (e.WindowFeatures != null && e.WindowFeatures.HasSize);
+                                   u.IndexOf("/login", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                   u.IndexOf("/signin", StringComparison.OrdinalIgnoreCase) >= 0;
                 if (isAuthPopup)
                 {
                     return;
