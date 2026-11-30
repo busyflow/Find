@@ -567,6 +567,10 @@ namespace SearchBrowser
             {
                 RenderSettingsTab();
             }
+            else if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("search://setup", StringComparison.OrdinalIgnoreCase))
+            {
+                WebView.NavigateToString(SetupWizardHtml.Build());
+            }
             else if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase))
             {
                 RenderHistoryTab();

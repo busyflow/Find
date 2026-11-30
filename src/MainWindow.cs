@@ -3391,6 +3391,43 @@ namespace SearchBrowser
                     }
                 }
             }
+            else if (type == "setupPref")
+            {
+                string k = ExtractJsonValue(json, "key");
+                string v = ExtractJsonValue(json, "value");
+                if (k == "TabLayout") { Store.Prefs.TabLayout = v; Store.SavePrefs(); ApplyLayoutPreferences(false); }
+                else if (k == "AlwaysShowAddressBar") { Store.Prefs.AlwaysShowAddressBar = (v == "true"); Store.SavePrefs(); ApplyLayoutPreferences(false); }
+                else if (k == "Appearance") { Store.Prefs.Appearance = v; Store.SavePrefs(); ApplyLayoutPreferences(false); }
+                else if (k == "WindowButtonsStyle") { Store.Prefs.WindowButtonsStyle = v; Store.SavePrefs(); ApplyCaptionButtonStyle(); }
+                else if (k == "SearchEngine")
+                {
+                    Store.Prefs.SearchEngineName = v;
+                    if (v == "Google") Store.Prefs.SearchEngineUrl = "https://www.google.com/search?q=";
+                    else if (v == "DuckDuckGo") Store.Prefs.SearchEngineUrl = "https://duckduckgo.com/?q=";
+                    else if (v == "Bing") Store.Prefs.SearchEngineUrl = "https://www.bing.com/search?q=";
+                    else if (v == "Perplexity") Store.Prefs.SearchEngineUrl = "https://www.perplexity.ai/search?q=";
+                    else if (v == "Kagi") Store.Prefs.SearchEngineUrl = "https://kagi.com/search?q=";
+                    Store.SavePrefs();
+                }
+            }
+            else if (type == "setupImport")
+            {
+                var list = BrowserImporter.ImportFromInstalledBrowsers();
+                string msg = list.Count == 0
+                    ? "No new bookmarks found in installed browsers."
+                    : "Imported: " + string.Join(", ", list.Select(x => x.BrowserName + " (" + x.BookmarksImported + ")"));
+                if (tab.WebView != null && tab.IsWebViewInitialized)
+                {
+                    string esc = msg.Replace("\\", "\\\\").Replace("'", "\\'");
+                    await tab.WebView.CoreWebView2.ExecuteScriptAsync("if(window.__onSetupImported) window.__onSetupImported('" + esc + "');");
+                }
+            }
+            else if (type == "setupFinish")
+            {
+                Store.Prefs.SetupCompleted = true;
+                Store.SavePrefs();
+                CloseTab(tab, false);
+            }
             else if (type == "vaultFillUser")
             {
                 if (!Store.Prefs.FillInSignIns) return;
@@ -3804,7 +3841,7 @@ namespace SearchBrowser
                     ShowVaultDrawer();
                     break;
                 case "openSetupWizard":
-                    ShowSetupWizard();
+                    CreateAndSelectTab("search://setup", false, false);
                     break;
                 case "newProfile":
                     CycleSpace((Store.Spaces.FindIndex(s => s.Id == Store.Prefs.ActiveSpaceId) + 1) % Math.Max(1, Store.Spaces.Count));
@@ -4098,7 +4135,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0038";
+            const string currentVersion = "0.0039";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
