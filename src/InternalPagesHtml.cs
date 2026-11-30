@@ -506,7 +506,7 @@ namespace SearchBrowser
     flex-direction: column;
     gap: 2px;
     padding: 8px;
-    background: var(--rail);
+    background: color-mix(in srgb, var(--wash) 52%, var(--ground));
     border-right: 1px solid var(--hairline);
     overflow-y: auto;
   }
@@ -2014,7 +2014,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0035</div>
+                <div class='sr-title'>Search for Windows — v0.0036</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>
