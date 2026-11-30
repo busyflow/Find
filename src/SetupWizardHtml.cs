@@ -445,14 +445,45 @@ namespace SearchBrowser
   }
   function setPref(k, v) { post({ type: 'setupPref', key: k, value: String(v) }); }
 
+  function browserIcon(b, sz) {
+    var s = sz || 22;
+    var map = {
+      'Chrome': 'https://www.google.com/s2/favicons?sz=64&domain=google.com/chrome',
+      'Edge': 'https://www.google.com/s2/favicons?sz=64&domain=microsoft.com/edge',
+      'Firefox': 'https://www.google.com/s2/favicons?sz=64&domain=firefox.com',
+      'Brave': 'https://www.google.com/s2/favicons?sz=64&domain=brave.com',
+      'Opera GX': 'https://www.google.com/s2/favicons?sz=64&domain=opera.com/gx',
+      'Arc': 'https://www.google.com/s2/favicons?sz=64&domain=arc.net',
+      'Ardia': 'https://www.google.com/s2/favicons?sz=64&domain=github.com/ardia-browser',
+      'Zen': 'https://www.google.com/s2/favicons?sz=64&domain=zen-browser.app'
+    };
+    if (map[b]) {
+      return ""<img src='"" + map[b] + ""' width='"" + s + ""' height='"" + s + ""' style='border-radius:5px;object-fit:contain;display:block' />"";
+    }
+    return ""<span style='font-size:"" + Math.round(s * 0.72) + ""px'>&#10024;</span>"";
+  }
+
+  function applyPageTheme(mode) {
+    var isDark = mode === 'Dark' || (mode === 'System' && " + (dark ? "true" : "false") + @");
+    var r = document.documentElement.style;
+    r.setProperty('--bg', isDark ? '#0E0E10' : '#ECEFF4');
+    r.setProperty('--card', isDark ? '#161618' : '#FCFCFE');
+    r.setProperty('--panel', isDark ? '#1E1E21' : '#E4E9F1');
+    r.setProperty('--border', isDark ? '#2C2C31' : '#C4CDD9');
+    r.setProperty('--ink', isDark ? '#F2F2F4' : '#14181F');
+    r.setProperty('--muted', isDark ? '#8E8E98' : '#525B6C');
+    r.setProperty('--pill-bg', isDark ? '#F2F2F4' : '#14181F');
+    r.setProperty('--pill-fg', isDark ? '#111113' : '#FCFCFE');
+  }
+
   function renderBars() {
     var b = document.getElementById('bars');
     var h = '';
-    for (var i = 1; i <= 6; i++) h += ""<div class='bar "" + (state.step >= i ? 'on' : '') + ""'></div>"";
+    for (var i = 1; i <= 7; i++) h += ""<div class='bar "" + (state.step >= i ? 'on' : '') + ""'></div>"";
     b.innerHTML = h;
-    document.getElementById('stepTag').textContent = state.step === 0 ? 'OPTIONAL SETUP' : ('STEP ' + state.step + ' OF 6');
+    document.getElementById('stepTag').textContent = state.step === 0 ? 'OPTIONAL SETUP' : ('STEP ' + state.step + ' OF 7');
     document.getElementById('btnBack').style.display = state.step > 0 ? 'flex' : 'none';
-    document.getElementById('btnNext').textContent = state.step === 0 ? 'Get Started' : (state.step === 6 ? 'Start Browsing' : 'Continue');
+    document.getElementById('btnNext').textContent = state.step === 0 ? 'Get Started' : (state.step === 7 ? 'Start Browsing' : 'Continue');
   }
 
   function renderMock(mode) {
@@ -497,13 +528,13 @@ namespace SearchBrowser
       var othersHtml = '';
       allBrowsers.forEach(function(b) {
         var on = state.from === b ? 'on' : '';
-        var card = ""<div class='tile "" + on + ""' onclick=\""pickFrom('"" + b + ""')\""><span class='chk'>&#10003;</span><div class='tile-ic'>"" + b.charAt(0) + ""</div><div class='tile-name'>"" + b + ""</div></div>"";
+        var card = ""<div class='tile "" + on + ""' onclick=\""pickFrom('"" + b + ""')\""><span class='chk'>&#10003;</span><div class='tile-ic'>"" + browserIcon(b, 22) + ""</div><div class='tile-name'>"" + b + ""</div></div>"";
         if (foundBrowsers.indexOf(b) >= 0) foundHtml += card; else othersHtml += card;
       });
       body.innerHTML = (foundHtml ? ""<div class='sec-lbl'>Found on this PC</div><div class='grid'>"" + foundHtml + ""</div>"" : """") +
         ""<div class='sec-lbl'>Others</div><div class='grid'>"" + othersHtml + ""</div>"" +
         ""<div class='import-box'><div><div class='import-title'>Bring your stuff from "" + state.from + ""</div><div class='import-sub'>"" + (state.importedMsg || 'Bookmarks from your installed browsers.') + ""</div></div><button class='btn-sm' onclick='doImport()'>Import...</button></div>"";
-      right.innerHTML = ""<div class='transfer-box'><div class='big-icon'>"" + state.from.charAt(0) + ""</div><div style='color:var(--muted)'>&#8595;</div><div class='big-icon' style='background:var(--pill-bg);color:var(--pill-fg)'>S</div><div class='badge-pill'>Starts out "" + state.from + ""-style</div></div>"";
+      right.innerHTML = ""<div class='transfer-box'><div class='big-icon'>"" + browserIcon(state.from, 30) + ""</div><div style='color:var(--muted)'>&#8595;</div><div class='big-icon' style='background:var(--pill-bg);color:var(--pill-fg)'>S</div><div class='badge-pill'>Starts out "" + state.from + ""-style</div></div>"";
     }
     else if (state.step === 2) {
       title.textContent = 'Where do your tabs go?';
@@ -530,16 +561,23 @@ namespace SearchBrowser
       right.innerHTML = renderMock(state.ctrlTOpens === 'cmd' ? 'cmd' : 'newtab') + ""<div class='badge-pill'>Ctrl+T</div>"";
     }
     else if (state.step === 5) {
-      title.textContent = 'Look & window buttons';
-      sub.textContent = 'Pick your theme and where the close button lives.';
+      title.textContent = 'Pick your look';
+      sub.textContent = 'Light, dark, or match Windows automatically.';
       body.innerHTML = ""<div class='radio-list'>"" +
         radio('Light mode', 'Crisp cool blue-slate daylight theme', state.look === 'Light', ""pickLook('Light')"") +
         radio('Dark mode', 'Deep, calm dark theme', state.look === 'Dark', ""pickLook('Dark')"") +
-        radio('Windows buttons (Top-right)', 'Classic minimize, maximize, close on the right', state.wb !== 'TrafficLights', ""pickWb('Inline')"") +
-        radio('macOS Traffic lights (Top-left)', 'Red, yellow, green dots on the left', state.wb === 'TrafficLights', ""pickWb('TrafficLights')"") + ""</div>"";
-      right.innerHTML = renderMock('normal') + ""<div class='badge-pill'>"" + state.look + "" · "" + (state.wb === 'TrafficLights' ? 'Traffic lights' : 'Windows') + ""</div>"";
+        radio('Auto (Match Windows)', 'Follows your Windows light/dark schedule', state.look === 'System', ""pickLook('System')"") + ""</div>"";
+      right.innerHTML = renderMock('normal') + ""<div class='badge-pill'>"" + state.look + "" theme</div>"";
     }
     else if (state.step === 6) {
+      title.textContent = 'Window buttons';
+      sub.textContent = 'Choose where minimize, maximize, and close live.';
+      body.innerHTML = ""<div class='radio-list'>"" +
+        radio('Windows buttons (Top-right)', 'Classic minimize, maximize, close on the right', state.wb !== 'TrafficLights', ""pickWb('Inline')"") +
+        radio('macOS Traffic lights (Top-left)', 'Red, yellow, green dots on the left', state.wb === 'TrafficLights', ""pickWb('TrafficLights')"") + ""</div>"";
+      right.innerHTML = renderMock('normal') + ""<div class='badge-pill'>"" + (state.wb === 'TrafficLights' ? 'Traffic lights (Left)' : 'Windows (Right)') + ""</div>"";
+    }
+    else if (state.step === 7) {
       title.textContent = 'Default search engine';
       sub.textContent = 'Choose where searches from the address bar go.';
       body.innerHTML = ""<div class='radio-list'>"" +
@@ -557,11 +595,11 @@ namespace SearchBrowser
   function pickTab(l) { state.tabLayout = l; setPref('TabLayout', l); render(); }
   function pickBar(v) { state.alwaysBar = v; setPref('AlwaysShowAddressBar', v); render(); }
   function pickCtrlT(v) { state.ctrlTOpens = v; render(); }
-  function pickLook(v) { state.look = v; setPref('Appearance', v); render(); }
+  function pickLook(v) { state.look = v; applyPageTheme(v); setPref('Appearance', v); render(); }
   function pickWb(v) { state.wb = v; setPref('WindowButtonsStyle', v); render(); }
   function pickEng(v) { state.engine = v; setPref('SearchEngine', v); render(); }
   function doImport() { state.importedMsg = 'Importing...'; render(); post({ type: 'setupImport' }); }
-  function nextStep() { if (state.step < 6) { state.step++; render(); } else { finish(false); } }
+  function nextStep() { if (state.step < 7) { state.step++; render(); } else { finish(false); } }
   function prevStep() { if (state.step > 0) { state.step--; render(); } }
   function finish(skipped) { post({ type: 'setupFinish', skipped: !!skipped }); }
 

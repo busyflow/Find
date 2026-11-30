@@ -4178,7 +4178,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0040";
+            const string currentVersion = "0.0041";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5393,7 +5393,8 @@ namespace SearchBrowser
                 string fallbackIco = (!string.IsNullOrEmpty(host) && tab.Url != null && tab.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                     ? ("https://www.google.com/s2/favicons?sz=64&domain=" + Uri.EscapeDataString(host))
                     : "";
-                if ((string.IsNullOrEmpty(icoUrl) || icoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || icoUrl.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) || icoUrl.IndexOf("aternos.org", StringComparison.OrdinalIgnoreCase) >= 0) && !string.IsNullOrEmpty(fallbackIco))
+                // For pinned tabs (or SVG/WebP/Cloudflare-protected favicons), always prefer Google's crisp 64px PNG favicon service
+                if ((tab.Pinned || string.IsNullOrEmpty(icoUrl) || icoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || icoUrl.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) || icoUrl.IndexOf("aternos.org", StringComparison.OrdinalIgnoreCase) >= 0) && !string.IsNullOrEmpty(fallbackIco))
                 {
                     icoUrl = fallbackIco;
                 }
@@ -5421,14 +5422,16 @@ namespace SearchBrowser
                             VerticalAlignment = VerticalAlignment.Center,
                             HorizontalAlignment = HorizontalAlignment.Center
                         };
-                        if (!string.IsNullOrEmpty(fallbackIco) && !string.Equals(icoUrl, fallbackIco, StringComparison.OrdinalIgnoreCase))
+                        string ddgFb = !string.IsNullOrEmpty(host) ? ("https://icons.duckduckgo.com/ip3/" + Uri.EscapeDataString(host) + ".ico") : "";
+                        bmp.DownloadFailed += (ds, de) =>
                         {
-                            string fb = fallbackIco;
-                            bmp.DownloadFailed += (ds, de) =>
+                            try
                             {
-                                try { img.Source = new BitmapImage(new Uri(fb)); } catch { }
-                            };
-                        }
+                                string next = (!string.IsNullOrEmpty(fallbackIco) && !string.Equals(icoUrl, fallbackIco, StringComparison.OrdinalIgnoreCase)) ? fallbackIco : ddgFb;
+                                if (!string.IsNullOrEmpty(next)) img.Source = new BitmapImage(new Uri(next));
+                            }
+                            catch { }
+                        };
                         return img;
                     }
                     catch { }
