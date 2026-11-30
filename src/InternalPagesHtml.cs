@@ -12,13 +12,13 @@ namespace SearchBrowser
         public static string BuildNewTabHtml()
         {
             bool dark = Palette.IsDark;
-            string ground = dark ? "#1C1C1C" : "#FCFCFD";
-            string ink = dark ? "#EDEDED" : "#181A1F";
-            string inkRgb = dark ? "237,237,237" : "24,26,31";
-            string hairline = dark ? "#333333" : "#D4D8E0";
-            string muted = dark ? "#949494" : "#525866";
-            string hover = dark ? "rgba(255,255,255,0.045)" : "rgba(24,26,31,0.055)";
-            string wash = dark ? "#2D2D2D" : "#E4E7ED";
+            string ground = dark ? "#1C1C1C" : "#FCFCFE";
+            string ink = dark ? "#EDEDED" : "#14181F";
+            string inkRgb = dark ? "237,237,237" : "20,24,31";
+            string hairline = dark ? "#333333" : "#C3CBD8";
+            string muted = dark ? "#949494" : "#4A5363";
+            string hover = dark ? "rgba(255,255,255,0.045)" : "rgba(20,24,31,0.06)";
+            string wash = dark ? "#2D2D2D" : "#DCE2EC";
 
             string homeTheme = Store.Prefs != null && !string.IsNullOrEmpty(Store.Prefs.HomeThemeId) ? Store.Prefs.HomeThemeId : "off";
             string homeTuning = Store.Prefs != null && !string.IsNullOrEmpty(Store.Prefs.HomeTuningJson) ? Store.Prefs.HomeTuningJson : "{}";
@@ -374,15 +374,15 @@ namespace SearchBrowser
         {
             var p = Store.Prefs;
             bool dark = Palette.IsDark;
-            string ground = dark ? "#1C1C1C" : "#FCFCFD";
-            string ink = dark ? "#EDEDED" : "#181A1F";
-            string inkRgb = dark ? "237,237,237" : "24,26,31";
-            string muted = dark ? "#949494" : "#525866";
-            string faint = dark ? "#525252" : "#7A8291";
-            string hairline = dark ? "#333333" : "#D4D8E0";
-            string wash = dark ? "#2D2D2D" : "#E4E7ED";
-            string hover = dark ? "#262626" : "#EAEDF2";
-            string railBg = dark ? "#222222" : "#F1F3F6";
+            string ground = dark ? "#1C1C1C" : "#FCFCFE";
+            string ink = dark ? "#EDEDED" : "#14181F";
+            string inkRgb = dark ? "237,237,237" : "20,24,31";
+            string muted = dark ? "#949494" : "#4A5363";
+            string faint = dark ? "#525252" : "#646E80";
+            string hairline = dark ? "#333333" : "#C3CBD8";
+            string wash = dark ? "#2D2D2D" : "#DCE2EC";
+            string hover = dark ? "#262626" : "#E4E9F1";
+            string railBg = dark ? "#222222" : "#EAEEF5";
 
             bool isDefault = DefaultBrowserRegistrar.IsDefaultBrowser();
             string lookPref = p.Appearance ?? "System";
@@ -2012,7 +2012,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0033</div>
+                <div class='sr-title'>Search for Windows — v0.0034</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>
@@ -2348,13 +2348,13 @@ namespace SearchBrowser
         public static string BuildHistoryTabHtml()
         {
             bool dark = Palette.IsDark;
-            string ground = dark ? "#1C1C1C" : "#FCFCFD";
-            string ink = dark ? "#EDEDED" : "#181A1F";
-            string muted = dark ? "#949494" : "#525866";
-            string faint = dark ? "#525252" : "#7A8291";
-            string hairline = dark ? "#333333" : "#D4D8E0";
-            string wash = dark ? "#2D2D2D" : "#E4E7ED";
-            string hover = dark ? "#262626" : "#EAEDF2";
+            string ground = dark ? "#1C1C1C" : "#FCFCFE";
+            string ink = dark ? "#EDEDED" : "#14181F";
+            string muted = dark ? "#949494" : "#4A5363";
+            string faint = dark ? "#525252" : "#646E80";
+            string hairline = dark ? "#333333" : "#C3CBD8";
+            string wash = dark ? "#2D2D2D" : "#DCE2EC";
+            string hover = dark ? "#262626" : "#E4E9F1";
             string unsafeRed = dark ? "#FF6961" : "#D93025";
 
             var groups = new List<KeyValuePair<string, List<HistoryItem>>>();
