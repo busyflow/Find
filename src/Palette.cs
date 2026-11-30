@@ -135,8 +135,8 @@ namespace SearchBrowser
                 FrameHover = Freeze(Color.FromArgb(17, 24, 26, 31));   // .067 hover
                 FrameTile = Freeze(Color.FromArgb(19, 24, 26, 31));    // .075 pinned tile
                 FramePinLive = Freeze(Color.FromArgb(36, 24, 26, 31)); // .14 active pinned tile
-                FrameMuted = Freeze(Color.FromArgb(173, 24, 26, 31));  // .68 clear chrome icons & labels
-                FrameFaint = Freeze(Color.FromArgb(122, 24, 26, 31));  // .48 clearly legible sleeping tabs
+                FrameMuted = Freeze(Color.FromArgb(184, 24, 26, 31));  // .72 clear chrome icons & labels
+                FrameFaint = Freeze(Color.FromArgb(156, 24, 26, 31));  // .61 clearly legible sleeping tabs
 
                 InkHoverText = Freeze(Color.FromArgb(204, 24, 26, 31));    // .80
                 InkMarkBg = Freeze(Color.FromArgb(20, 24, 26, 31));        // .08

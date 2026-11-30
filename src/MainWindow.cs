@@ -4012,7 +4012,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0032";
+            const string currentVersion = "0.0033";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -4974,10 +4974,52 @@ namespace SearchBrowser
                 _topTabBarBorder.Padding = (!traffic && classic) ? new Thickness(10, 0, 0, 0) : new Thickness(10, 0, 10, 0);
         }
 
+        private static void RetintChromeButton(Border btn, Brush strokeBrush)
+        {
+            if (btn == null || btn.Child == null) return;
+            var path = btn.Child as System.Windows.Shapes.Path;
+            if (path != null) { path.Stroke = strokeBrush; return; }
+            var tb = btn.Child as TextBlock;
+            if (tb != null) { tb.Foreground = strokeBrush; return; }
+            var canvas = btn.Child as Canvas;
+            if (canvas != null)
+            {
+                foreach (UIElement child in canvas.Children)
+                {
+                    var p = child as System.Windows.Shapes.Path;
+                    if (p != null) p.Stroke = strokeBrush;
+                }
+            }
+            var vb = btn.Child as Viewbox;
+            if (vb != null && vb.Child is System.Windows.Shapes.Path)
+                ((System.Windows.Shapes.Path)vb.Child).Stroke = strokeBrush;
+            else if (vb != null && vb.Child is Canvas)
+            {
+                foreach (UIElement child in ((Canvas)vb.Child).Children)
+                {
+                    var p = child as System.Windows.Shapes.Path;
+                    if (p != null) p.Stroke = strokeBrush;
+                }
+            }
+        }
+
+        private void RefreshChromeIconBrushes()
+        {
+            Border[] iconBtns = new[]
+            {
+                _sidebarFoldBtn, _backBtn, _forwardBtn, _reloadBtn,
+                _topExtDoor, _topDlDoor, _bmDoor,
+                _extFooterBtn, _bmFooterBtn, _dlFooterBtn, _settingsFooterBtn,
+                _minBtn, _maxBtn, _closeBtn
+            };
+            foreach (var b in iconBtns) RetintChromeButton(b, Palette.FrameMuted);
+        }
+
         private void ApplyLayoutPreferences(bool reloadSettingsTabs = true)
         {
             Palette.ResolveTheme();
             SetWindowBorderColor();
+            RefreshChromeIconBrushes();
             Background = Palette.Frame;
             _sidebarBorder.Background = Palette.Frame;
             if (_glidingTabPill != null)
