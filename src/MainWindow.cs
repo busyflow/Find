@@ -51,6 +51,26 @@ namespace SearchBrowser
         private Border _downloadLiveFill;
         private DispatcherTimer _downloadLiveHideTimer;
         private Border _pinsDividerLine;
+        private StackPanel _foldersPanel;
+        private List<SidebarFolder> _sidebarFolders = new List<SidebarFolder>();
+        private bool _foldersLoaded = false;
+
+        public class SidebarFolder
+        {
+            public string Id { get; set; }
+            public string Name { get; set; }
+            public string Icon { get; set; }
+            public string ColorHex { get; set; }
+            public bool Pinned { get; set; }
+            public bool Expanded { get; set; }
+            public List<SidebarFolderLink> Links { get; set; }
+        }
+
+        public class SidebarFolderLink
+        {
+            public string Title { get; set; }
+            public string Url { get; set; }
+        }
 
         private static string DownloadsHistoryPath
         {
@@ -583,22 +603,35 @@ namespace SearchBrowser
             _spaceTitleText = new TextBlock();
             _spaceDotsPanel = new StackPanel();
 
-            // Official driceroland/Search AddressLine (AddressLine.swift): sits at top of sidebar column with Site Settings button
+            // Sleek 34px pill AddressLine at top of sidebar column with search icon & Site Settings button
             _alwaysAddressBar = new Border
             {
-                Height = Store.Prefs.RoomierTabs ? 36 : 28,
-                CornerRadius = new CornerRadius(9),
-                Background = Palette.FrameHover,
-                Margin = new Thickness(0, 0, 0, 6),
-                Padding = new Thickness(10, 0, 4, 0),
+                Height = 34,
+                CornerRadius = new CornerRadius(11),
+                Background = Palette.FrameTile,
+                BorderBrush = Palette.Hairline,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 0, 8),
+                Padding = new Thickness(10, 0, 6, 0),
                 Visibility = Visibility.Collapsed
             };
             var addrLineGrid = new Grid();
+            addrLineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             addrLineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             addrLineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var addrSearchIcon = new TextBlock
+            {
+                Text = "⌕",
+                FontSize = 14,
+                Foreground = Palette.FrameMuted,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 1)
+            };
+            Grid.SetColumn(addrSearchIcon, 0);
+            addrLineGrid.Children.Add(addrSearchIcon);
             _alwaysAddressInput = new TextBox
             {
-                FontSize = 12,
+                FontSize = 12.5,
                 Background = Brushes.Transparent,
                 Foreground = Palette.FrameMuted,
                 CaretBrush = Palette.Ink,
@@ -632,7 +665,7 @@ namespace SearchBrowser
                     e.Handled = true;
                 }
             };
-            Grid.SetColumn(_alwaysAddressInput, 0);
+            Grid.SetColumn(_alwaysAddressInput, 1);
             addrLineGrid.Children.Add(_alwaysAddressInput);
 
             _alwaysAddressSiteBtn = new Border
@@ -658,7 +691,7 @@ namespace SearchBrowser
                     else ShowSiteCard(_activeTab, _alwaysAddressBar, false);
                 }
             };
-            Grid.SetColumn(_alwaysAddressSiteBtn, 1);
+            Grid.SetColumn(_alwaysAddressSiteBtn, 2);
             addrLineGrid.Children.Add(_alwaysAddressSiteBtn);
             _alwaysAddressBar.Child = addrLineGrid;
             DockPanel.SetDock(_alwaysAddressBar, Dock.Top);
@@ -726,6 +759,11 @@ namespace SearchBrowser
             _pinsDivider.Children.Add(_pinsDividerLine);
             DockPanel.SetDock(_pinsDivider, Dock.Top);
             sidebarDock.Children.Add(_pinsDivider);
+
+            // Optional Expandable Colored & Iconed Tab Folders
+            _foldersPanel = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 0, 0, 4) };
+            DockPanel.SetDock(_foldersPanel, Dock.Top);
+            sidebarDock.Children.Add(_foldersPanel);
 
             // Bottom footer (Oriel Foot.tsx: 26x26 r=8 SpaceDot + Bookmarks + Extensions + Downloads + Media Player + Space toast)
             var footerStack = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 4, 0, 0) };
@@ -4224,7 +4262,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0046";
+            const string currentVersion = "0.0047";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5226,6 +5264,7 @@ namespace SearchBrowser
             };
             foreach (var b in iconBtns) RetintChromeButton(b, Palette.FrameMuted);
             if (_pinsDividerLine != null) _pinsDividerLine.Background = Palette.Hairline;
+            RefreshSidebarFolders();
             if (_downloadLiveCard != null)
             {
                 _downloadLiveCard.Background = Palette.Ground;
@@ -5234,6 +5273,255 @@ namespace SearchBrowser
                 _downloadLiveMeta.Foreground = Palette.Muted;
                 _downloadLiveTrack.Background = Palette.Hairline;
             }
+        }
+
+        private static string SidebarFoldersPath
+        {
+            get { return Path.Combine(Path.GetDirectoryName(Store.WebViewDataDir), "folders.json"); }
+        }
+
+        private void LoadSidebarFolders()
+        {
+            if (_foldersLoaded) return;
+            _foldersLoaded = true;
+            try
+            {
+                if (File.Exists(SidebarFoldersPath))
+                {
+                    var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                    var list = ser.Deserialize<List<SidebarFolder>>(File.ReadAllText(SidebarFoldersPath));
+                    if (list != null) _sidebarFolders = list;
+                }
+            }
+            catch { }
+        }
+
+        private void SaveSidebarFolders()
+        {
+            try
+            {
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                File.WriteAllText(SidebarFoldersPath, ser.Serialize(_sidebarFolders));
+            }
+            catch { }
+        }
+
+        private void RefreshSidebarFolders()
+        {
+            if (_foldersPanel == null) return;
+            LoadSidebarFolders();
+            _foldersPanel.Children.Clear();
+            bool show = Store.Prefs != null && Store.Prefs.ShowTabFolders &&
+                !string.Equals(Store.Prefs.TabLayout, "IconsOnly", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(Store.Prefs.TabLayout, "Top", StringComparison.OrdinalIgnoreCase);
+            _foldersPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (!show) return;
+
+            var ordered = _sidebarFolders.OrderByDescending(f => f.Pinned).ToList();
+            foreach (var folder in ordered)
+            {
+                var cap = folder;
+                Color accent = ParseHexColor(cap.ColorHex, Color.FromRgb(110, 86, 207));
+                byte bgAlpha = Palette.IsDark ? (byte)38 : (byte)28;
+                byte bdAlpha = Palette.IsDark ? (byte)75 : (byte)65;
+                var card = new Border
+                {
+                    CornerRadius = new CornerRadius(10),
+                    Background = new SolidColorBrush(Color.FromArgb(bgAlpha, accent.R, accent.G, accent.B)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(bdAlpha, accent.R, accent.G, accent.B)),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 2, 0, 4),
+                    Padding = new Thickness(8, 6, 8, 6)
+                };
+                var cardStack = new StackPanel();
+
+                var hdr = new DockPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent };
+                var ic = new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(cap.Icon) ? "📁" : cap.Icon,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+                DockPanel.SetDock(ic, Dock.Left);
+                hdr.Children.Add(ic);
+
+                int linkCount = cap.Links != null ? cap.Links.Count : 0;
+                var rightMeta = new TextBlock
+                {
+                    Text = (cap.Pinned ? "📌 " : "") + (cap.Expanded ? "⌃" : (linkCount > 0 ? linkCount + " ⌄" : "⌄")),
+                    FontSize = 11,
+                    Foreground = Palette.FrameMuted,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(6, 0, 0, 0)
+                };
+                DockPanel.SetDock(rightMeta, Dock.Right);
+                hdr.Children.Add(rightMeta);
+
+                hdr.Children.Add(new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(cap.Name) ? "Folder" : cap.Name,
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Palette.Ink,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+
+                hdr.MouseLeftButtonUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    cap.Expanded = !cap.Expanded;
+                    SaveSidebarFolders();
+                    RefreshSidebarFolders();
+                };
+                hdr.MouseRightButtonUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    var cm = new ContextMenu();
+                    AddMenuItem(cm, "Add Current Tab to Folder", () =>
+                    {
+                        if (_activeTab != null && !string.IsNullOrEmpty(_activeTab.Url) && _activeTab.Url != "about:blank")
+                        {
+                            if (cap.Links == null) cap.Links = new List<SidebarFolderLink>();
+                            cap.Links.Add(new SidebarFolderLink { Title = _activeTab.DisplayTitle, Url = _activeTab.Url });
+                            cap.Expanded = true;
+                            SaveSidebarFolders();
+                            RefreshSidebarFolders();
+                        }
+                    });
+                    AddMenuItem(cm, cap.Pinned ? "Unpin Folder" : "Pin Folder to Top", () =>
+                    {
+                        cap.Pinned = !cap.Pinned;
+                        SaveSidebarFolders();
+                        RefreshSidebarFolders();
+                    });
+                    cm.Items.Add(new Separator());
+                    foreach (var col in new[] {
+                        Tuple.Create("Color: Purple", "#6E56CF"),
+                        Tuple.Create("Color: Teal", "#2A8F82"),
+                        Tuple.Create("Color: Amber", "#C2832D"),
+                        Tuple.Create("Color: Blue", "#3B82F6"),
+                        Tuple.Create("Color: Rose", "#D6456B"),
+                        Tuple.Create("Color: Slate", "#64748B")
+                    })
+                    {
+                        var cc = col;
+                        AddMenuItem(cm, cc.Item1, () => { cap.ColorHex = cc.Item2; SaveSidebarFolders(); RefreshSidebarFolders(); });
+                    }
+                    cm.Items.Add(new Separator());
+                    foreach (var ico in new[] {
+                        Tuple.Create("Icon: 📁 Folder", "📁"),
+                        Tuple.Create("Icon: 🎨 Design", "🎨"),
+                        Tuple.Create("Icon: ✈️ Travel", "✈️"),
+                        Tuple.Create("Icon: 📖 Reading", "📖"),
+                        Tuple.Create("Icon: 💻 Code", "💻"),
+                        Tuple.Create("Icon: 🎵 Music", "🎵"),
+                        Tuple.Create("Icon: ⭐ Star", "⭐")
+                    })
+                    {
+                        var ci = ico;
+                        AddMenuItem(cm, ci.Item1, () => { cap.Icon = ci.Item2; SaveSidebarFolders(); RefreshSidebarFolders(); });
+                    }
+                    cm.Items.Add(new Separator());
+                    AddMenuItem(cm, "Delete Folder", () =>
+                    {
+                        _sidebarFolders.Remove(cap);
+                        SaveSidebarFolders();
+                        RefreshSidebarFolders();
+                    });
+                    cm.IsOpen = true;
+                };
+                cardStack.Children.Add(hdr);
+
+                if (cap.Expanded && cap.Links != null && cap.Links.Count > 0)
+                {
+                    var linksStack = new StackPanel { Margin = new Thickness(6, 5, 0, 1) };
+                    foreach (var lnk in cap.Links.ToList())
+                    {
+                        var capLink = lnk;
+                        var row = new Border
+                        {
+                            CornerRadius = new CornerRadius(6),
+                            Padding = new Thickness(6, 4, 6, 4),
+                            Cursor = Cursors.Hand,
+                            Background = Brushes.Transparent
+                        };
+                        var rowDock = new DockPanel();
+                        var rm = new TextBlock
+                        {
+                            Text = "×",
+                            FontSize = 11,
+                            Foreground = Palette.FrameMuted,
+                            Visibility = Visibility.Collapsed,
+                            Margin = new Thickness(6, 0, 0, 0)
+                        };
+                        rm.MouseLeftButtonUp += (rs, re) =>
+                        {
+                            re.Handled = true;
+                            cap.Links.Remove(capLink);
+                            SaveSidebarFolders();
+                            RefreshSidebarFolders();
+                        };
+                        DockPanel.SetDock(rm, Dock.Right);
+                        rowDock.Children.Add(rm);
+                        rowDock.Children.Add(new TextBlock
+                        {
+                            Text = string.IsNullOrEmpty(capLink.Title) ? capLink.Url : capLink.Title,
+                            FontSize = 12,
+                            Foreground = Palette.Ink,
+                            TextTrimming = TextTrimming.CharacterEllipsis
+                        });
+                        row.Child = rowDock;
+                        row.MouseEnter += (ms, me) => { row.Background = Palette.FrameHover; rm.Visibility = Visibility.Visible; };
+                        row.MouseLeave += (ms, me) => { row.Background = Brushes.Transparent; rm.Visibility = Visibility.Collapsed; };
+                        row.MouseLeftButtonUp += (ms, me) => { me.Handled = true; CreateAndSelectTab(capLink.Url, false, false); };
+                        linksStack.Children.Add(row);
+                    }
+                    cardStack.Children.Add(linksStack);
+                }
+
+                card.Child = cardStack;
+                _foldersPanel.Children.Add(card);
+            }
+
+            // Quiet "+ New Folder" button
+            var addBtn = new Border
+            {
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 1, 0, 2),
+                Cursor = Cursors.Hand,
+                Background = Brushes.Transparent,
+                Child = new TextBlock
+                {
+                    Text = "+ New folder",
+                    FontSize = 11.5,
+                    Foreground = Palette.FrameMuted
+                }
+            };
+            addBtn.MouseEnter += (s, e) => addBtn.Background = Palette.FrameHover;
+            addBtn.MouseLeave += (s, e) => addBtn.Background = Brushes.Transparent;
+            addBtn.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                string[] palette = new[] { "#6E56CF", "#2A8F82", "#C2832D", "#3B82F6", "#D6456B" };
+                string[] icons = new[] { "🎨", "✈️", "📖", "💻", "⭐" };
+                int idx = _sidebarFolders.Count;
+                _sidebarFolders.Add(new SidebarFolder
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Name = "Folder " + (idx + 1),
+                    Icon = icons[idx % icons.Length],
+                    ColorHex = palette[idx % palette.Length],
+                    Pinned = false,
+                    Expanded = true,
+                    Links = new List<SidebarFolderLink>()
+                });
+                SaveSidebarFolders();
+                RefreshSidebarFolders();
+            };
+            _foldersPanel.Children.Add(addBtn);
         }
 
         private void UpdateDownloadLiveCard()

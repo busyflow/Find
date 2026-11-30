@@ -1099,6 +1099,12 @@ namespace SearchBrowser
             <div class='sr-words'><div class='sr-title'>Always show the address bar</div><div class='sr-detail'>The page's full address, to type in</div></div>
             <div class='sr-control'>" + Sw("AlwaysShowAddressBar", p.AlwaysShowAddressBar) + @"</div>
           </div></div>
+          <div class='st-rule'></div>
+          <div class='sr'><div class='sr-main'>
+            <div class='sr-tile'><svg viewBox='0 0 16 16'><path d='M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z'/></svg></div>
+            <div class='sr-words'><div class='sr-title'>Sidebar tab folders</div><div class='sr-detail'>Optional expandable folders with custom colors, icons, and pinning</div></div>
+            <div class='sr-control'>" + Sw("ShowTabFolders", p.ShowTabFolders) + @"</div>
+          </div></div>
         </div>
       </div>
 
@@ -1225,7 +1231,11 @@ namespace SearchBrowser
             </div>
             <div class='sr-wide'>
               <div style='font-size:11px;font-weight:600;color:var(--muted);margin:6px 0 6px;letter-spacing:.04em'>DARK GRADIENTS</div>
-              <div style='display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px'>
+              <div style='display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px'>
+                <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#1C2E2C|#121D1C|155')"">
+                  <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(155deg,#1C2E2C,#121D1C);border:1px solid rgba(255,255,255,0.12)'></span>
+                  <span style='font-size:11px;color:var(--ink)'>Pine Slate</span>
+                </button>
                 <button style='display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:10px;border:1px solid var(--hairline);background:var(--ground);cursor:pointer' onclick=""act('applyGradientPreset','Dark|#163038|#0B151B|145')"">
                   <span style='width:100%;height:34px;border-radius:7px;background:linear-gradient(145deg,#163038,#0B151B);border:1px solid rgba(255,255,255,0.12)'></span>
                   <span style='font-size:11px;color:var(--ink)'>Deep Ocean</span>
@@ -2086,7 +2096,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0046</div>
+                <div class='sr-title'>Search for Windows — v0.0047</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>

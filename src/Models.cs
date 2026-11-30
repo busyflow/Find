@@ -141,6 +141,7 @@ namespace SearchBrowser
         [DataMember] public bool PageAsCard { get; set; }
         [DataMember] public bool SquareWhenFolded { get; set; }
         [DataMember] public bool SetupCompleted { get; set; }
+        [DataMember] public bool ShowTabFolders { get; set; }
         [DataMember] public bool KeepCardInFullScreen { get; set; }
         [DataMember] public bool AlwaysShowAddressBar { get; set; }
         [DataMember] public bool RoomierTabs { get; set; }
@@ -251,6 +252,7 @@ namespace SearchBrowser
             BenchServerEnabled = false;
             WindowsHelloForVault = false;
             PageAsCard = true;
+            ShowTabFolders = true;
             ShowBackBtn = true;
             ShowForwardBtn = true;
             ShowReloadBtn = true;
