@@ -36,6 +36,7 @@ $filesToPack = @(
     "$dir\WebView2Loader.dll"
 )
 Compress-Archive -Path $filesToPack -DestinationPath $payloadZip -Force
+Copy-Item $payloadZip "$dir\Search-Portable.zip" -Force
 
 Write-Host "3. Compiling standalone Search-Setup.exe installer..."
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:"$dir\search.ico" /out:"$dir\Search-Setup.exe" `

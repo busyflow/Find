@@ -5,10 +5,13 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Windows;
 
-[assembly: AssemblyTitle("Search Browser Setup")]
-[assembly: AssemblyDescription("One-click installer for Search Browser for Windows")]
-[assembly: AssemblyProduct("Search Browser")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyTitle("Search for Windows Setup")]
+[assembly: AssemblyDescription("One-click installer for Search for Windows (Unofficial MIT port of Search for macOS)")]
+[assembly: AssemblyCompany("busyflow (Community Port)")]
+[assembly: AssemblyProduct("Search for Windows")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Office Commun / busyflow (MIT License)")]
+[assembly: AssemblyVersion("0.0.44.0")]
+[assembly: AssemblyFileVersion("0.0.44.0")]
 
 namespace SearchSetup
 {
@@ -45,7 +48,7 @@ namespace SearchSetup
             });
             root.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = "Native Windows x64 + WebView2 browser (v0.0043)\nDestination: %LOCALAPPDATA%\\Programs\\Search",
+                Text = "Native Windows x64 + WebView2 browser (v0.0044)\nDestination: %LOCALAPPDATA%\\Programs\\Search",
                 FontSize = 12.5,
                 Foreground = System.Windows.Media.Brushes.DimGray,
                 Margin = new Thickness(0, 0, 0, 16)
