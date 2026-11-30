@@ -377,12 +377,12 @@ namespace SearchBrowser
             string ground = dark ? "#1C1C1C" : "#FCFCFE";
             string ink = dark ? "#EDEDED" : "#14181F";
             string inkRgb = dark ? "237,237,237" : "20,24,31";
-            string muted = dark ? "#949494" : "#4A5363";
-            string faint = dark ? "#525252" : "#646E80";
-            string hairline = dark ? "#333333" : "#C3CBD8";
-            string wash = dark ? "#2D2D2D" : "#DCE2EC";
-            string hover = dark ? "#262626" : "#E4E9F1";
-            string railBg = dark ? "#222222" : "#EAEEF5";
+            string muted = dark ? "#949494" : "#444D5E";
+            string faint = dark ? "#525252" : "#5D677A";
+            string hairline = dark ? "#333333" : "#B6C0D0";
+            string wash = dark ? "#2D2D2D" : "#D4DCE8";
+            string hover = dark ? "#262626" : "#E0E6F0";
+            string railBg = dark ? "#222222" : "#E6EBF2";
 
             bool isDefault = DefaultBrowserRegistrar.IsDefaultBrowser();
             string lookPref = p.Appearance ?? "System";
@@ -478,6 +478,7 @@ namespace SearchBrowser
     --hairline: " + hairline + @";
     --wash: " + wash + @";
     --hover: " + hover + @";
+    --rail: " + railBg + @";
     --settings-rail: 196px;
     --settings-column: 600px;
     --card-group-radius: 11px;
@@ -505,7 +506,8 @@ namespace SearchBrowser
     flex-direction: column;
     gap: 2px;
     padding: 8px;
-    background: color-mix(in srgb, var(--wash) 45%, transparent);
+    background: var(--rail);
+    border-right: 1px solid var(--hairline);
     overflow-y: auto;
   }
   .rail-title { padding: 14px 10px 10px; font-weight: 600; font-size: 13px; }
@@ -2012,7 +2014,7 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0034</div>
+                <div class='sr-title'>Search for Windows — v0.0035</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>
@@ -2355,6 +2357,7 @@ namespace SearchBrowser
             string hairline = dark ? "#333333" : "#C3CBD8";
             string wash = dark ? "#2D2D2D" : "#DCE2EC";
             string hover = dark ? "#262626" : "#E4E9F1";
+            string railBg = dark ? "#222222" : "#E6EBF2";
             string unsafeRed = dark ? "#FF6961" : "#D93025";
 
             var groups = new List<KeyValuePair<string, List<HistoryItem>>>();
@@ -2428,6 +2431,7 @@ namespace SearchBrowser
     --hairline: " + hairline + @";
     --wash: " + wash + @";
     --hover: " + hover + @";
+    --rail: " + railBg + @";
     --unsafe: " + unsafeRed + @";
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }

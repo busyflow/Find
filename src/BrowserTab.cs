@@ -388,7 +388,14 @@ namespace SearchBrowser
                 {
                     string hereDom = Store.RegistrableDomain(Address.DisplayHost(Url));
                     string thereDom = Store.RegistrableDomain(Address.DisplayHost(e.Uri));
-                    if (!string.IsNullOrEmpty(hereDom) && !string.IsNullOrEmpty(thereDom) &&
+                    string lowUri = (e.Uri ?? "").ToLowerInvariant();
+                    bool looksLikeDownload = lowUri.Contains("/download") || lowUri.Contains("download=") ||
+                        lowUri.Contains("attachment") || lowUri.Contains(".mp3") || lowUri.Contains(".mp4") ||
+                        lowUri.Contains(".m4a") || lowUri.Contains(".wav") || lowUri.Contains(".zip") ||
+                        lowUri.Contains(".rar") || lowUri.Contains(".7z") || lowUri.Contains(".exe") ||
+                        lowUri.Contains(".msi") || lowUri.Contains(".pdf") || lowUri.Contains("cdn.") ||
+                        lowUri.Contains("api") || lowUri.Contains("minecnv");
+                    if (!looksLikeDownload && !string.IsNullOrEmpty(hereDom) && !string.IsNullOrEmpty(thereDom) &&
                         !string.Equals(hereDom, thereDom, StringComparison.OrdinalIgnoreCase) &&
                         !thereDom.Contains("google.com") && !thereDom.Contains("microsoftonline.com") && !thereDom.Contains("auth0.com"))
                     {
