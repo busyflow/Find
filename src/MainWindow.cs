@@ -42,6 +42,14 @@ namespace SearchBrowser
         private static bool _downloadsLoaded = false;
         private static DateTime _lastDownloadNotifyUtc = DateTime.MinValue;
         private bool _isDownloadsDrawerOpen = false;
+        private Border _downloadLiveCard;
+        private TranslateTransform _downloadLiveTranslate;
+        private TextBlock _downloadLiveIcon;
+        private TextBlock _downloadLiveName;
+        private TextBlock _downloadLiveMeta;
+        private Border _downloadLiveTrack;
+        private Border _downloadLiveFill;
+        private DispatcherTimer _downloadLiveHideTimer;
 
         private static string DownloadsHistoryPath
         {
@@ -377,6 +385,7 @@ namespace SearchBrowser
             DownloadsUpdated += () => Dispatcher.InvokeAsync(() =>
             {
                 UpdateFooterButtons();
+                UpdateDownloadLiveCard();
                 if (_isDownloadsDrawerOpen && _drawerPopup != null && _drawerPopup.IsOpen)
                 {
                     RenderDownloadsDrawerContent();
@@ -707,6 +716,78 @@ namespace SearchBrowser
                 Visibility = Visibility.Collapsed
             };
             footerStack.Children.Add(_mediaPlayerCard);
+
+            // Live Download Progress Card — slides up right above the footer icons when a download starts
+            _downloadLiveTranslate = new TranslateTransform(0, 14);
+            _downloadLiveIcon = new TextBlock
+            {
+                Text = "↓",
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Palette.Ink,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            _downloadLiveName = new TextBlock
+            {
+                FontSize = 12,
+                FontWeight = FontWeights.Medium,
+                Foreground = Palette.Ink,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _downloadLiveMeta = new TextBlock
+            {
+                FontSize = 10.5,
+                Foreground = Palette.Muted,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            var dlTopDock = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(_downloadLiveIcon, Dock.Left);
+            DockPanel.SetDock(_downloadLiveMeta, Dock.Right);
+            dlTopDock.Children.Add(_downloadLiveIcon);
+            dlTopDock.Children.Add(_downloadLiveMeta);
+            dlTopDock.Children.Add(_downloadLiveName);
+
+            _downloadLiveFill = new Border
+            {
+                Height = 3.5,
+                Width = 12,
+                CornerRadius = new CornerRadius(2),
+                Background = Palette.Ink,
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            _downloadLiveTrack = new Border
+            {
+                Height = 3.5,
+                CornerRadius = new CornerRadius(2),
+                Background = Palette.Hairline,
+                Margin = new Thickness(0, 7, 0, 0),
+                ClipToBounds = true,
+                Child = _downloadLiveFill
+            };
+            var dlCardStack = new StackPanel { Orientation = Orientation.Vertical };
+            dlCardStack.Children.Add(dlTopDock);
+            dlCardStack.Children.Add(_downloadLiveTrack);
+
+            _downloadLiveCard = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Background = Palette.Ground,
+                BorderBrush = Palette.CardEdge,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 0, 0, 6),
+                Cursor = Cursors.Hand,
+                Opacity = 0,
+                RenderTransform = _downloadLiveTranslate,
+                Visibility = Visibility.Collapsed,
+                ToolTip = "Click to open Downloads (Ctrl+J)",
+                Child = dlCardStack
+            };
+            _downloadLiveCard.MouseLeftButtonUp += (s, e) => { e.Handled = true; ShowDownloadsDrawer(); };
+            footerStack.Children.Add(_downloadLiveCard);
 
             // Floating Capsule Space Toast (Spaces.swift:954-970 & 540-543) — floats above SpaceDot or bottom-center of page
             _spaceToastText = new TextBlock
@@ -4012,7 +4093,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0036";
+            const string currentVersion = "0.0037";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5013,6 +5094,70 @@ namespace SearchBrowser
                 _minBtn, _maxBtn, _closeBtn
             };
             foreach (var b in iconBtns) RetintChromeButton(b, Palette.FrameMuted);
+            if (_downloadLiveCard != null)
+            {
+                _downloadLiveCard.Background = Palette.Ground;
+                _downloadLiveCard.BorderBrush = Palette.CardEdge;
+                _downloadLiveName.Foreground = Palette.Ink;
+                _downloadLiveMeta.Foreground = Palette.Muted;
+                _downloadLiveTrack.Background = Palette.Hairline;
+            }
+        }
+
+        private void UpdateDownloadLiveCard()
+        {
+            if (_downloadLiveCard == null) return;
+            var active = Downloads.FirstOrDefault(d => d.State == "Downloading...");
+            var recentDone = active == null
+                ? Downloads.FirstOrDefault(d => d.State == "Completed" && (DateTime.UtcNow.Ticks - d.TimestampTicks) < TimeSpan.FromSeconds(5).Ticks)
+                : null;
+            var target = active ?? recentDone;
+            if (target == null) return;
+
+            bool isDone = target.State == "Completed";
+            _downloadLiveName.Text = string.IsNullOrEmpty(target.FileName) ? "Downloading..." : target.FileName;
+            _downloadLiveIcon.Text = isDone ? "✓" : "↓";
+            _downloadLiveIcon.Foreground = isDone ? Palette.Safe : Palette.Ink;
+            _downloadLiveFill.Background = isDone ? Palette.Safe : Palette.Ink;
+
+            double trackW = _downloadLiveTrack.ActualWidth > 20 ? _downloadLiveTrack.ActualWidth : 186.0;
+            double frac = isDone ? 1.0 : (target.TotalBytes > 0 ? Math.Max(0.06, Math.Min(1.0, (double)target.ReceivedBytes / target.TotalBytes)) : 0.35);
+            _downloadLiveMeta.Text = isDone
+                ? (target.TotalBytes > 0 ? FormatDownloadBytes(target.TotalBytes) : "Saved")
+                : (target.TotalBytes > 0 ? ((int)(frac * 100)) + "%" : FormatDownloadBytes(target.ReceivedBytes));
+
+            if (_downloadLiveCard.Visibility != Visibility.Visible)
+            {
+                _downloadLiveCard.Visibility = Visibility.Visible;
+                var dur = TimeSpan.FromMilliseconds(240);
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                _downloadLiveCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
+                _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, dur) { EasingFunction = ease });
+            }
+
+            _downloadLiveFill.BeginAnimation(FrameworkElement.WidthProperty,
+                new DoubleAnimation(Math.Max(8, trackW * frac), TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+            if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
+            if (isDone)
+            {
+                _downloadLiveHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
+                _downloadLiveHideTimer.Tick += (s, e) =>
+                {
+                    _downloadLiveHideTimer.Stop();
+                    if (Downloads.Any(d => d.State == "Downloading...")) return;
+                    var outDur = TimeSpan.FromMilliseconds(200);
+                    var fadeOut = new DoubleAnimation(0, outDur);
+                    fadeOut.Completed += (fs, fe) =>
+                    {
+                        if (!Downloads.Any(d => d.State == "Downloading..."))
+                            _downloadLiveCard.Visibility = Visibility.Collapsed;
+                    };
+                    _downloadLiveCard.BeginAnimation(OpacityProperty, fadeOut);
+                    _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, outDur));
+                };
+                _downloadLiveHideTimer.Start();
+            }
         }
 
         private void ApplyLayoutPreferences(bool reloadSettingsTabs = true)
