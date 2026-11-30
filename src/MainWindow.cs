@@ -167,6 +167,8 @@ namespace SearchBrowser
         private Border _blankBreathHalo;
         private ScaleTransform _blankBreathScale;
         private Border _blankFieldCard;
+        private TextBlock _blankGreetingText;
+        private static readonly Random _greetingRng = new Random();
         private TextBlock _blankPlaceholder;
         private TextBox _blankInput;
         private Border _blankOffersBorder;
@@ -2706,6 +2708,21 @@ namespace SearchBrowser
                 MaxWidth = 560
             };
 
+            _blankGreetingText = new TextBlock
+            {
+                Text = PickBlankGreeting(),
+                FontFamily = new FontFamily("Georgia, Cambria, Serif"),
+                FontStyle = FontStyles.Italic,
+                FontSize = 18,
+                Foreground = Palette.Muted,
+                Opacity = 0.78,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 18),
+                IsHitTestVisible = false
+            };
+            centerStack.Children.Add(_blankGreetingText);
+
             var fieldHost = new Grid { Height = 50 };
             _blankBreathScale = new ScaleTransform(1.0, 1.0);
             _blankBreathHalo = new Border
@@ -2798,6 +2815,27 @@ namespace SearchBrowser
             };
         }
 
+        private static string PickBlankGreeting()
+        {
+            int hr = DateTime.Now.Hour;
+            string timeLine = hr < 12
+                ? "easy morning — what's on your mind?"
+                : (hr < 18 ? "good afternoon — what are we searching?" : "quiet evening — where to next?");
+            string[] lines = new[]
+            {
+                "hey, what's up?",
+                "what are we looking into today?",
+                "take a breath. what's on your mind?",
+                "quiet space, clear mind.",
+                "where to next?",
+                "good to see you. what are we searching?",
+                "one tab at a time.",
+                "slow down, find what you need.",
+                timeLine
+            };
+            return lines[_greetingRng.Next(lines.Length)];
+        }
+
         private void RefreshNativeBlankStageVisuals(bool clearInput = false)
         {
             if (_nativeBlankStage == null) return;
@@ -2858,6 +2896,11 @@ namespace SearchBrowser
 
             _blankFieldCard.Background = Palette.Ground;
             _blankFieldCard.BorderBrush = Palette.Hairline;
+            if (_blankGreetingText != null)
+            {
+                _blankGreetingText.Foreground = Palette.Muted;
+                if (clearInput) _blankGreetingText.Text = PickBlankGreeting();
+            }
             _blankInput.Foreground = Palette.Ink;
             _blankInput.CaretBrush = Palette.Ink;
             _blankPlaceholder.Foreground = Palette.FrameFaint;
@@ -4135,7 +4178,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0039";
+            const string currentVersion = "0.0040";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
