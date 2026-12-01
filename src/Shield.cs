@@ -98,6 +98,36 @@ namespace SearchBrowser
             "/youtubei/v1/player/ad_break", "/pcs/activeview"
         };
 
+        public static readonly string[] PopunderAndRedirectHosts = new[]
+        {
+            "popads.net", "popcash.net", "propellerads.com", "exoclick.com", "juicyads.com",
+            "trafficjunky.com", "adsterra.com", "hilltopads.net", "clickadu.com", "monetag.com",
+            "onclickalgo.com", "highperformanceformat.com", "profitablegatecpm.com",
+            "effectivegatecpm.com", "realsrv.com", "syndication.realsrv.com", "adskeeper.com",
+            "mgid.com", "revcontent.com", "taboola.com", "outbrain.com", "zedo.com",
+            "pubmatic.com", "rubiconproject.com", "criteo.com", "openx.net", "casalemedia.com",
+            "smartadserver.com", "bidswitch.net", "adsrvr.org", "mediavine.com", "adthrive.com",
+            "ezoic.net", "raptive.com", "adroll.com", "moatads.com", "hotjar.com", "fullstory.com"
+        };
+
+        public static bool IsPopunderOrAdRedirect(string url)
+        {
+            if (!Store.Prefs.ShieldEnabled || string.IsNullOrWhiteSpace(url)) return false;
+            Uri u;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
+            string h = u.Host.ToLowerInvariant();
+            if (h.EndsWith("youtube.com") || h.EndsWith("youtu.be") || h.EndsWith("googlevideo.com") || h.EndsWith("ytimg.com"))
+                return false;
+            foreach (string bad in PopunderAndRedirectHosts)
+            {
+                if (h == bad || h.EndsWith("." + bad)) return true;
+            }
+            string low = url.ToLowerInvariant();
+            if (low.Contains("popunder") || low.Contains("clicktrack") || low.Contains("/adclick") || low.Contains("adserver"))
+                return true;
+            return false;
+        }
+
         public static bool IsPaused(string pageHost)
         {
             if (string.IsNullOrEmpty(pageHost)) return false;
@@ -125,6 +155,7 @@ namespace SearchBrowser
             if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out reqUri)) return false;
             string reqHost = reqUri.Host.ToLowerInvariant();
             string reqPathAndQuery = reqUri.PathAndQuery;
+            if (IsPopunderOrAdRedirect(requestUrl)) return true;
 
             string pageHost = "";
             Uri pageUri;

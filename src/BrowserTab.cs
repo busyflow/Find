@@ -486,8 +486,14 @@ namespace SearchBrowser
 
             core.NewWindowRequested += (s, e) =>
             {
-                // Allow OAuth/login popups (e.g. "Sign in with Google" on X/Twitter) to open natively so window.opener stays intact!
                 string u = e.Uri ?? "";
+                // Maximum-strength anti-popunder / anti-redirect blocking (keeps YouTube untouched)
+                if (Shield.IsPopunderOrAdRedirect(u) || Shield.ShouldBlockRequest(u, Url ?? ""))
+                {
+                    e.Handled = true;
+                    return;
+                }
+                // Allow OAuth/login popups (e.g. "Sign in with Google" on X/Twitter) to open natively so window.opener stays intact!
                 bool isAuthPopup = u.IndexOf("accounts.google.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("appleid.apple.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("login.microsoftonline.com", StringComparison.OrdinalIgnoreCase) >= 0 ||

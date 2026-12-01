@@ -734,25 +734,6 @@ namespace SearchBrowser
                 Margin = new Thickness(4, 4, 4, 6),
                 Visibility = Visibility.Collapsed
             };
-            var clearUnpinnedBtn = new TextBlock
-            {
-                Text = "Clear",
-                FontSize = 11,
-                Foreground = Palette.FrameMuted,
-                Cursor = Cursors.Hand,
-                Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            clearUnpinnedBtn.MouseEnter += (s, e) => clearUnpinnedBtn.Foreground = Palette.Ink;
-            clearUnpinnedBtn.MouseLeave += (s, e) => clearUnpinnedBtn.Foreground = Palette.FrameMuted;
-            clearUnpinnedBtn.MouseLeftButtonUp += (s, e) =>
-            {
-                e.Handled = true;
-                var toClose = GetTabsForActiveSpace().Where(t => !t.Pinned && string.IsNullOrEmpty(t.GroupId) && t != _activeTab).ToList();
-                foreach (var tc in toClose) CloseTab(tc);
-            };
-            DockPanel.SetDock(clearUnpinnedBtn, Dock.Right);
-            _pinsDivider.Children.Add(clearUnpinnedBtn);
             _pinsDividerLine = new Border
             {
                 Height = 1,
@@ -768,10 +749,35 @@ namespace SearchBrowser
             DockPanel.SetDock(_foldersPanel, Dock.Top);
             sidebarDock.Children.Add(_foldersPanel);
 
-            // Second divider: separates Folders from regular Tabs
-            _foldersDivider = new Border { Margin = new Thickness(0, 2, 0, 6), Height = 1, Visibility = Visibility.Collapsed };
-            _foldersDividerLine = new Border { Height = 1, Background = Palette.Hairline };
-            _foldersDivider.Child = _foldersDividerLine;
+            // Second divider: separates Folders from regular Tabs, with "Clear" right above regular tabs!
+            var clearUnpinnedBtn = new TextBlock
+            {
+                Text = "Clear",
+                FontSize = 11,
+                Foreground = Palette.FrameMuted,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            clearUnpinnedBtn.MouseEnter += (s, e) => clearUnpinnedBtn.Foreground = Palette.Ink;
+            clearUnpinnedBtn.MouseLeave += (s, e) => clearUnpinnedBtn.Foreground = Palette.FrameMuted;
+            clearUnpinnedBtn.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                var toClose = GetTabsForActiveSpace().Where(t => !t.Pinned && string.IsNullOrEmpty(t.GroupId)).ToList();
+                CreateAndSelectTab("about:blank", false, false);
+                var blankTab = _activeTab;
+                foreach (var tc in toClose)
+                {
+                    if (tc != blankTab) CloseTab(tc);
+                }
+            };
+            var foldersDivDock = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(clearUnpinnedBtn, Dock.Right);
+            foldersDivDock.Children.Add(clearUnpinnedBtn);
+            _foldersDividerLine = new Border { Height = 1, Background = Palette.Hairline, VerticalAlignment = VerticalAlignment.Center };
+            foldersDivDock.Children.Add(_foldersDividerLine);
+            _foldersDivider = new Border { Margin = new Thickness(0, 2, 0, 6), Child = foldersDivDock };
             DockPanel.SetDock(_foldersDivider, Dock.Top);
             sidebarDock.Children.Add(_foldersDivider);
 
@@ -2778,15 +2784,15 @@ namespace SearchBrowser
             _blankGreetingText = new TextBlock
             {
                 Text = PickBlankGreeting(),
-                FontFamily = new FontFamily("Georgia, Cambria, Serif"),
+                FontFamily = new FontFamily("Palatino Linotype, Book Antiqua, Georgia, Serif"),
                 FontStyle = FontStyles.Italic,
-                FontSize = 46,
+                FontSize = 34,
                 Foreground = Palette.Ink,
-                Opacity = 0.58,
+                Opacity = 0.62,
                 TextWrapping = TextWrapping.Wrap,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 26),
+                Margin = new Thickness(0, 0, 0, 22),
                 IsHitTestVisible = false
             };
             centerStack.Children.Add(_blankGreetingText);
@@ -2885,21 +2891,17 @@ namespace SearchBrowser
 
         private static string PickBlankGreeting()
         {
-            int hr = DateTime.Now.Hour;
-            string timeLine = hr < 12
-                ? "easy morning — what's on your mind?"
-                : (hr < 18 ? "good afternoon — what are we searching?" : "quiet evening — where to next?");
             string[] lines = new[]
             {
-                "hey, what's up?",
-                "what are we looking into today?",
-                "take a breath. what's on your mind?",
-                "quiet space, clear mind.",
-                "where to next?",
-                "good to see you. what are we searching?",
-                "one tab at a time.",
-                "slow down, find what you need.",
-                timeLine
+                "one step at a time.",
+                "make today count.",
+                "crush today's work.",
+                "less noise, more progress.",
+                "small wins add up.",
+                "stay sharp, stay calm.",
+                "build something good.",
+                "focus on what matters.",
+                "keep it moving."
             };
             return lines[_greetingRng.Next(lines.Length)];
         }
@@ -4272,7 +4274,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0049";
+            const string currentVersion = "0.0050";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5326,7 +5328,7 @@ namespace SearchBrowser
                 !string.Equals(Store.Prefs.TabLayout, "IconsOnly", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Store.Prefs.TabLayout, "Top", StringComparison.OrdinalIgnoreCase);
             _foldersPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (_foldersDivider != null) _foldersDivider.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (_foldersDivider != null) _foldersDivider.Visibility = Visibility.Visible;
             if (!show) return;
 
             var ordered = _sidebarFolders.OrderByDescending(f => f.Pinned).ToList();
@@ -5343,7 +5345,8 @@ namespace SearchBrowser
                     BorderBrush = new SolidColorBrush(Color.FromArgb(bdAlpha, accent.R, accent.G, accent.B)),
                     BorderThickness = new Thickness(1),
                     Margin = new Thickness(0, 2, 0, 4),
-                    Padding = new Thickness(8, 6, 8, 6)
+                    Padding = new Thickness(8, 6, 8, 6),
+                    Tag = cap
                 };
                 var cardStack = new StackPanel();
 
@@ -5437,6 +5440,36 @@ namespace SearchBrowser
                         row.MouseEnter += (ms, me) => { row.Background = Palette.FrameHover; rm.Visibility = Visibility.Visible; };
                         row.MouseLeave += (ms, me) => { row.Background = Brushes.Transparent; rm.Visibility = Visibility.Collapsed; };
                         row.MouseLeftButtonUp += (ms, me) => { me.Handled = true; CreateAndSelectTab(capLink.Url, false, false); };
+                        row.MouseRightButtonUp += (ms, me) =>
+                        {
+                            me.Handled = true;
+                            var linkPop = new System.Windows.Controls.Primitives.Popup { PlacementTarget = row, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true };
+                            var lStack = new StackPanel();
+                            linkPop.Child = new Border { Background = Palette.MenuBg, BorderBrush = Palette.MenuBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(4), Child = lStack };
+                            AddPopupMenuItem(linkPop, lStack, "Move Out to Pinned Tabs", "", () =>
+                            {
+                                CreateAndSelectTab(capLink.Url, false, false);
+                                if (_activeTab != null) _activeTab.Pinned = true;
+                                cap.Links.Remove(capLink);
+                                SaveSidebarFolders();
+                                RefreshTabRows();
+                                RefreshSidebarFolders();
+                            });
+                            AddPopupMenuItem(linkPop, lStack, "Move Out to Regular Tabs", "", () =>
+                            {
+                                CreateAndSelectTab(capLink.Url, false, false);
+                                cap.Links.Remove(capLink);
+                                SaveSidebarFolders();
+                                RefreshSidebarFolders();
+                            });
+                            AddPopupMenuItem(linkPop, lStack, "Remove from Folder", "", () =>
+                            {
+                                cap.Links.Remove(capLink);
+                                SaveSidebarFolders();
+                                RefreshSidebarFolders();
+                            });
+                            linkPop.IsOpen = true;
+                        };
                         linksStack.Children.Add(row);
                     }
                     cardStack.Children.Add(linksStack);
@@ -7187,6 +7220,30 @@ namespace SearchBrowser
             CancelCarry();
 
             if (tab == null) return;
+            if (wasCarrying && _foldersPanel != null && _foldersPanel.Visibility == Visibility.Visible)
+            {
+                foreach (UIElement child in _foldersPanel.Children)
+                {
+                    var fCard = child as Border;
+                    var folder = fCard != null ? fCard.Tag as SidebarFolder : null;
+                    if (folder != null)
+                    {
+                        Point fp = e.GetPosition(fCard);
+                        if (fp.X >= 0 && fp.Y >= 0 && fp.X <= fCard.ActualWidth && fp.Y <= fCard.ActualHeight)
+                        {
+                            if (folder.Links == null) folder.Links = new List<SidebarFolderLink>();
+                            if (!string.IsNullOrEmpty(tab.Url) && tab.Url != "about:blank")
+                            {
+                                folder.Links.Add(new SidebarFolderLink { Title = tab.DisplayTitle, Url = tab.Url });
+                                folder.Expanded = true;
+                                SaveSidebarFolders();
+                                RefreshSidebarFolders();
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
             if (!wasCarrying)
             {
                 bool isIconsOnly = string.Equals(Store.Prefs.TabLayout, "IconsOnly", StringComparison.OrdinalIgnoreCase);
