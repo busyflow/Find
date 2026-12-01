@@ -4274,7 +4274,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0050";
+            const string currentVersion = "0.0051";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5336,29 +5336,32 @@ namespace SearchBrowser
             {
                 var cap = folder;
                 Color accent = ParseHexColor(cap.ColorHex, Color.FromRgb(110, 86, 207));
-                byte bgAlpha = Palette.IsDark ? (byte)38 : (byte)28;
-                byte bdAlpha = Palette.IsDark ? (byte)75 : (byte)65;
+                byte bodyBgAlpha = Palette.IsDark ? (byte)24 : (byte)18;
+                byte hdrBgAlpha = Palette.IsDark ? (byte)64 : (byte)46;
+                byte bdAlpha = Palette.IsDark ? (byte)80 : (byte)68;
                 var card = new Border
                 {
                     CornerRadius = new CornerRadius(10),
-                    Background = new SolidColorBrush(Color.FromArgb(bgAlpha, accent.R, accent.G, accent.B)),
+                    Background = new SolidColorBrush(Color.FromArgb(bodyBgAlpha, accent.R, accent.G, accent.B)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(bdAlpha, accent.R, accent.G, accent.B)),
                     BorderThickness = new Thickness(1),
                     Margin = new Thickness(0, 2, 0, 4),
-                    Padding = new Thickness(8, 6, 8, 6),
+                    Padding = new Thickness(3),
                     Tag = cap
                 };
                 var cardStack = new StackPanel();
 
                 var hdr = new DockPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent };
-                var ic = new TextBlock
+                var hdrPill = new Border
                 {
-                    Text = string.IsNullOrEmpty(cap.Icon) ? "📁" : cap.Icon,
-                    FontSize = 12.5,
-                    Foreground = Brushes.White,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 7, 0)
+                    CornerRadius = new CornerRadius(7),
+                    Background = new SolidColorBrush(Color.FromArgb(hdrBgAlpha, accent.R, accent.G, accent.B)),
+                    Padding = new Thickness(7, 5, 7, 5),
+                    Child = hdr
                 };
+                var ic = DrawFolderVectorIcon(cap.Icon, 13, Brushes.White);
+                ic.Margin = new Thickness(0, 0, 7, 0);
+                ic.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(ic, Dock.Left);
                 hdr.Children.Add(ic);
 
@@ -5396,7 +5399,7 @@ namespace SearchBrowser
                     e.Handled = true;
                     ShowThemedFolderMenu(cap, hdr);
                 };
-                cardStack.Children.Add(hdr);
+                cardStack.Children.Add(hdrPill);
 
                 if (cap.Expanded && cap.Links != null && cap.Links.Count > 0)
                 {
@@ -5500,7 +5503,7 @@ namespace SearchBrowser
             {
                 e.Handled = true;
                 string[] palette = new[] { "#6E56CF", "#2A8F82", "#C2832D", "#3B82F6", "#D6456B" };
-                string[] icons = new[] { "🎨", "✈️", "📖", "💻", "⭐" };
+                string[] icons = new[] { "design", "plane", "book", "code", "star" };
                 int idx = _sidebarFolders.Count;
                 _sidebarFolders.Add(new SidebarFolder
                 {
@@ -5540,6 +5543,10 @@ namespace SearchBrowser
             };
             popup.Child = card;
 
+            AddPopupMenuItem(popup, stack, "Rename Folder…", "", () =>
+            {
+                ShowRenameFolderDialog(cap);
+            });
             AddPopupMenuItem(popup, stack, "Add Current Tab to Folder", "", () =>
             {
                 if (_activeTab != null && !string.IsNullOrEmpty(_activeTab.Url) && _activeTab.Url != "about:blank")
@@ -5614,8 +5621,8 @@ namespace SearchBrowser
             var iconsGrid = new WrapPanel { Width = 160 };
             string[] wsIcons = new[]
             {
-                "📁", "🏠", "💼", "🎨", "💻", "🎮", "🎵", "📖",
-                "✈️", "🛒", "🔬", "⚡", "🔥", "🌙", "⭐", "❤️"
+                "folder", "home", "work", "design", "code", "game", "music", "book",
+                "plane", "cart", "lab", "bolt", "flame", "moon", "star", "heart"
             };
             foreach (string ico in wsIcons)
             {
@@ -5626,19 +5633,12 @@ namespace SearchBrowser
                     Height = 30,
                     CornerRadius = new CornerRadius(7),
                     Margin = new Thickness(5),
-                    Background = string.Equals(cap.Icon, icStr, StringComparison.Ordinal) ? Palette.FrameWash : Brushes.Transparent,
+                    Background = string.Equals(cap.Icon, icStr, StringComparison.OrdinalIgnoreCase) ? Palette.FrameWash : Brushes.Transparent,
                     Cursor = Cursors.Hand,
-                    Child = new TextBlock
-                    {
-                        Text = icStr,
-                        FontSize = 14,
-                        Foreground = Brushes.White,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center
-                    }
+                    Child = DrawFolderVectorIcon(icStr, 14, Brushes.White)
                 };
                 icTile.MouseEnter += (ms, me) => icTile.Background = Palette.FrameHover;
-                icTile.MouseLeave += (ms, me) => icTile.Background = string.Equals(cap.Icon, icStr, StringComparison.Ordinal) ? Palette.FrameWash : Brushes.Transparent;
+                icTile.MouseLeave += (ms, me) => icTile.Background = string.Equals(cap.Icon, icStr, StringComparison.OrdinalIgnoreCase) ? Palette.FrameWash : Brushes.Transparent;
                 icTile.MouseLeftButtonUp += (is2, ie2) =>
                 {
                     ie2.Handled = true;
@@ -5673,6 +5673,85 @@ namespace SearchBrowser
                 RefreshSidebarFolders();
             });
             popup.IsOpen = true;
+        }
+
+        private static FrameworkElement DrawFolderVectorIcon(string iconKey, double size, Brush stroke)
+        {
+            string pathData;
+            switch ((iconKey ?? "folder").ToLowerInvariant())
+            {
+                case "home": pathData = "M3 8l5-4.5L13 8v5H9.5V9.5h-3V13H3z"; break;
+                case "work": pathData = "M2.5 5.5h11v7.5h-11zM5.5 5.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.5"; break;
+                case "design": pathData = "M8 2.5a5.5 5.5 0 1 0 0 11h.8a1.2 1.2 0 0 0 0-2.4H8a1.5 1.5 0 0 1 0-3h3.2a2.3 2.3 0 0 0 2.3-2.3A3.3 3.3 0 0 0 8 2.5z"; break;
+                case "code": pathData = "M5.5 5L2.5 8l3 3M10.5 5l3 3-3 3M9 3.5L7 12.5"; break;
+                case "game": pathData = "M3 6.5h10a1.5 1.5 0 0 1 1.5 1.5l-.5 3.5a1.5 1.5 0 0 1-2.5.8L10 11H6l-1.5 1.3A1.5 1.5 0 0 1 2 11.5L1.5 8A1.5 1.5 0 0 1 3 6.5zM5 8.5v2M4 9.5h2"; break;
+                case "music": pathData = "M6 12V4.5l7-1.5v7.5M4.5 12a1.5 1.5 0 1 0 1.5-1.5A1.5 1.5 0 0 0 4.5 12zM11.5 10.5a1.5 1.5 0 1 0 1.5-1.5 1.5 1.5 0 0 0-1.5 1.5z"; break;
+                case "book": pathData = "M2.5 3.5h4.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 0-1.5-1.5H2.5zM13.5 3.5H9a1.5 1.5 0 0 0-1.5 1.5v8a1.5 1.5 0 0 1 1.5-1.5h4.5z"; break;
+                case "plane": pathData = "M13.5 2.5L2.5 7l4.2 1.8L8.5 13l5-10.5z"; break;
+                case "cart": pathData = "M2 3h2l1.5 7h7l1.5-5H5M6 12.5a.8.8 0 1 0 .01 0M11.5 12.5a.8.8 0 1 0 .01 0"; break;
+                case "lab": pathData = "M6 2.5h4M7 2.5v4l-3.5 6h9L9 6.5v-4"; break;
+                case "bolt": pathData = "M9 2L4 9h4l-1 5 5-7H8z"; break;
+                case "flame": pathData = "M8 2.5c2 2.2 4 4.2 4 6.5a4 4 0 0 1-8 0c0-1.6.9-3.1 2-4.2 0 1.3.8 2 1.5 2 .2-1.5.5-2.9.5-4.3z"; break;
+                case "moon": pathData = "M11.8 10.2A4.8 4.8 0 0 1 5.8 4.2a5 5 0 1 0 6 6z"; break;
+                case "star": pathData = "M8 2.3l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"; break;
+                case "heart": pathData = "M8 13.2S2.5 9.6 2.5 5.8A3 3 0 0 1 8 4.1a3 3 0 0 1 5.5 1.7C13.5 9.6 8 13.2 8 13.2z"; break;
+                default: pathData = "M2.5 4.2h4l1.3 1.4h5.7v6.6h-11z"; break;
+            }
+            return (FrameworkElement)VectorIcons.Draw(pathData, stroke, size, 1.45);
+        }
+
+        private void ShowRenameFolderDialog(SidebarFolder folder)
+        {
+            if (folder == null) return;
+            var dlg = new Window
+            {
+                Title = "Rename Folder",
+                Width = 340,
+                Height = 150,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStyle = WindowStyle.ToolWindow,
+                Background = Palette.Ground,
+                Foreground = Palette.Ink
+            };
+            var root = new StackPanel { Margin = new Thickness(16) };
+            root.Children.Add(new TextBlock { Text = "Folder name", FontSize = 12.5, Foreground = Palette.Muted, Margin = new Thickness(0, 0, 0, 6) });
+            var tb = new TextBox
+            {
+                Text = folder.Name ?? "",
+                FontSize = 13.5,
+                Padding = new Thickness(8, 5, 8, 5),
+                Background = Palette.Wash,
+                Foreground = Palette.Ink,
+                CaretBrush = Palette.Ink,
+                BorderBrush = Palette.Hairline,
+                BorderThickness = new Thickness(1)
+            };
+            root.Children.Add(tb);
+            var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+            Action commit = () =>
+            {
+                string nm = (tb.Text ?? "").Trim();
+                if (!string.IsNullOrEmpty(nm))
+                {
+                    folder.Name = nm;
+                    SaveSidebarFolders();
+                    RefreshSidebarFolders();
+                }
+                dlg.Close();
+            };
+            tb.KeyDown += (ks, ke) =>
+            {
+                if (ke.Key == Key.Enter) { ke.Handled = true; commit(); }
+                else if (ke.Key == Key.Escape) { ke.Handled = true; dlg.Close(); }
+            };
+            btns.Children.Add(CreateQuietButton("Cancel", "Cancel", () => dlg.Close()));
+            btns.Children.Add(CreatePillActionButton("Save", commit));
+            root.Children.Add(btns);
+            dlg.Content = root;
+            dlg.Loaded += (ls, le) => { tb.Focus(); tb.SelectAll(); };
+            dlg.ShowDialog();
         }
 
         private void AddPopupToggleRow(StackPanel stack, string title, string glyph, Action onClick)
