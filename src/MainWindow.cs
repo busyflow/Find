@@ -2726,7 +2726,7 @@ namespace SearchBrowser
                 {
                     AdditionalBrowserArguments = browserArgs,
                     AllowSingleSignOnUsingOSPrimaryAccount = false,
-                    AreBrowserExtensionsEnabled = (Store.Extensions != null && Store.Extensions.Count > 0)
+                    AreBrowserExtensionsEnabled = true
                 };
                 _sharedEnv = await CoreWebView2Environment.CreateAsync(null, Store.WebViewDataDir, options);
                 return _sharedEnv;
@@ -4274,7 +4274,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0051";
+            const string currentVersion = "0.0052";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
