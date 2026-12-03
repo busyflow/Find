@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Ported directly from driceroland/Search Sources/Search/Curtain.swift, Reader.swift, NativePiP.swift, Dusk.swift, SiteStyles.swift, Peek.swift, Translate.swift
     public static class PageFeatures

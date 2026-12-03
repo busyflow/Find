@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Exact vector paths from oriel-ref/src/ui/sidebar/glyphs.tsx, ui/chrome/Buttons.tsx, and ui/lib/icons.tsx
     public static class VectorIcons

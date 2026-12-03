@@ -12,16 +12,16 @@ using System.Windows;
 using System.Windows.Interop;
 using Microsoft.Win32;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // 1. DEFAULT BROWSER REGISTRATION & WINDOWS 11 SETTINGS DEEP LINK
     // Ported from Oriel's build/installer.nsh & src/main/settings/browser.ts
     public static class DefaultBrowserRegistrar
     {
-        public const string AppRegisteredName = "Search";
-        public const string ProgIdUrl = "SearchURL";
-        public const string ProgIdHtml = "SearchHTML";
-        public const string ClientKeyPath = @"Software\Clients\StartMenuInternet\Search";
+        public const string AppRegisteredName = "Find";
+        public const string ProgIdUrl = "FindURL";
+        public const string ProgIdHtml = "FindHTML";
+        public const string ClientKeyPath = @"Software\Clients\StartMenuInternet\Find";
 
         public static readonly string[] FileExtensions = new[]
         {
@@ -35,7 +35,7 @@ namespace SearchBrowser
         {
             string localInstalled = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                @"Programs\Search\Search.exe");
+                @"Programs\Find\Find.exe");
             if (File.Exists(localInstalled)) return localInstalled;
             return Process.GetCurrentProcess().MainModule.FileName;
         }
@@ -47,8 +47,8 @@ namespace SearchBrowser
                 if (string.IsNullOrEmpty(exePath))
                     exePath = GetInstalledExePath();
 
-                RegisterProgId(ProgIdUrl, "Search URL", exePath);
-                RegisterProgId(ProgIdHtml, "Search HTML Document", exePath);
+                RegisterProgId(ProgIdUrl, "Find URL", exePath);
+                RegisterProgId(ProgIdHtml, "Find HTML Document", exePath);
 
                 using (var clientKey = Registry.CurrentUser.CreateSubKey(ClientKeyPath))
                 {
@@ -65,7 +65,7 @@ namespace SearchBrowser
                             if (capKey != null)
                             {
                                 capKey.SetValue("ApplicationName", AppRegisteredName);
-                                capKey.SetValue("ApplicationDescription", "Search — A small, fast, quiet web browser");
+                                capKey.SetValue("ApplicationDescription", "Find — A small, fast, quiet web browser");
                                 capKey.SetValue("ApplicationIcon", exePath + ",0");
 
                                 using (var smKey = capKey.CreateSubKey("StartMenu"))
@@ -106,14 +106,14 @@ namespace SearchBrowser
                         regApps.SetValue(AppRegisteredName, ClientKeyPath + @"\Capabilities");
                 }
 
-                // Write Uninstall entry so Search appears cleanly in Windows Settings > Installed Apps
-                using (var uninst = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SearchBrowser"))
+                // Write Uninstall entry so Find appears cleanly in Windows Settings > Installed Apps
+                using (var uninst = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\FindBrowser"))
                 {
                     if (uninst != null)
                     {
-                        uninst.SetValue("DisplayName", "Search");
+                        uninst.SetValue("DisplayName", "Find");
                         uninst.SetValue("DisplayVersion", "1.0.0");
-                        uninst.SetValue("Publisher", "Office Commun / Search for Windows");
+                        uninst.SetValue("Publisher", "Office Commun / Find for Windows");
                         uninst.SetValue("DisplayIcon", exePath + ",0");
                         uninst.SetValue("InstallLocation", Path.GetDirectoryName(exePath));
                         uninst.SetValue("UninstallString", "\"" + exePath + "\" --uninstall");
@@ -135,17 +135,17 @@ namespace SearchBrowser
                 if (key == null) return;
                 key.SetValue("", friendlyName);
                 key.SetValue("FriendlyTypeName", friendlyName);
-                key.SetValue("AppUserModelID", "app.search.browser");
+                key.SetValue("AppUserModelID", "app.find.browser");
 
                 using (var appKey = key.CreateSubKey("Application"))
                 {
                     if (appKey != null)
                     {
                         appKey.SetValue("ApplicationName", AppRegisteredName);
-                        appKey.SetValue("ApplicationDescription", "Search — A small, fast, quiet web browser");
+                        appKey.SetValue("ApplicationDescription", "Find — A small, fast, quiet web browser");
                         appKey.SetValue("ApplicationIcon", exePath + ",0");
-                        appKey.SetValue("ApplicationCompany", "Search Browser");
-                        appKey.SetValue("AppUserModelID", "app.search.browser");
+                        appKey.SetValue("ApplicationCompany", "Find Browser");
+                        appKey.SetValue("AppUserModelID", "app.find.browser");
                     }
                 }
                 using (var iconKey = key.CreateSubKey("DefaultIcon"))
@@ -240,7 +240,7 @@ namespace SearchBrowser
         [DllImport("ole32.dll")]
         private static extern void CoTaskMemFree(IntPtr ptr);
 
-        public static bool VerifyUser(Window ownerWindow, string reasonMessage = "Verify your identity to view or copy saved passwords in Search Vault.")
+        public static bool VerifyUser(Window ownerWindow, string reasonMessage = "Verify your identity to view or copy saved passwords in Find Vault.")
         {
             // Cache verification for 5 minutes so the user isn't prompted on every single row click
             if ((DateTime.UtcNow - _lastVerifiedUtc).TotalMinutes < 5)
@@ -253,7 +253,7 @@ namespace SearchBrowser
                 {
                     cbSize = Marshal.SizeOf(typeof(CREDUI_INFO)),
                     hwndParent = hwnd,
-                    pszCaptionText = "Search — Windows Security",
+                    pszCaptionText = "Find — Windows Security",
                     pszMessageText = reasonMessage,
                     hbmBanner = IntPtr.Zero
                 };
@@ -307,7 +307,7 @@ namespace SearchBrowser
 
             try
             {
-                string syncDir = Path.Combine(root, "Search Sync");
+                string syncDir = Path.Combine(root, "Find Sync");
                 Directory.CreateDirectory(syncDir);
                 PullFromSyncFolder();
                 PushToSyncFolder();
@@ -345,7 +345,7 @@ namespace SearchBrowser
 
             try
             {
-                string syncDir = Path.Combine(root, "Search Sync");
+                string syncDir = Path.Combine(root, "Find Sync");
                 Directory.CreateDirectory(syncDir);
 
                 var env = new SyncEnvelope
@@ -379,7 +379,7 @@ namespace SearchBrowser
             bool changed = false;
             try
             {
-                string syncDir = Path.Combine(root, "Search Sync");
+                string syncDir = Path.Combine(root, "Find Sync");
                 if (!Directory.Exists(syncDir)) return false;
 
                 foreach (var file in Directory.GetFiles(syncDir, "*.json"))

@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Exact 1:1 Canvas 2D port of oriel-ref/src/ui/themes/ (random.ts, draw.ts, walls.ts, stickers.ts, paint.ts, model.ts)
-    // Shared between about:blank (New Tab) and search://settings/themes (live miniature preview + 160x100 preset cards).
+    // Shared between about:blank (New Tab) and find://settings/themes (live miniature preview + 160x100 preset cards).
     public static class HomeThemesJs
     {
         private static string _cachedImgPath;

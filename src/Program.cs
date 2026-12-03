@@ -6,13 +6,13 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 
-[assembly: AssemblyTitle("Search")]
-[assembly: AssemblyDescription("A small, fast, quiet web browser for Windows (WebView2 native port of driceroland/Search)")]
-[assembly: AssemblyCompany("Office Commun / Search Windows Port")]
-[assembly: AssemblyProduct("Search")]
+[assembly: AssemblyTitle("Find")]
+[assembly: AssemblyDescription("A small, fast, quiet web browser for Windows")]
+[assembly: AssemblyCompany("Office Commun / Find Windows")]
+[assembly: AssemblyProduct("Find")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     public static class Program
     {
@@ -54,11 +54,11 @@ namespace SearchBrowser
                 }
             }
 
-            // Single-instance handoff: if Search is already running, forward any URLs (e.g. clicked in Discord)
+            // Single-instance handoff: if Find is already running, forward any URLs (e.g. clicked in Discord)
             // or activate the existing window over a dedicated per-user named pipe, then exit immediately!
             string pipeName = GetSingleInstancePipeName();
             bool createdNew = false;
-            using (var mutex = new System.Threading.Mutex(true, "Local\\SearchBrowser_SingleInstance_Mutex", out createdNew))
+            using (var mutex = new System.Threading.Mutex(true, "Local\\FindBrowser_SingleInstance_Mutex", out createdNew))
             {
                 if (!createdNew)
                 {
@@ -107,7 +107,7 @@ namespace SearchBrowser
         {
             string user = Environment.UserName ?? "user";
             var clean = new string(user.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
-            return "SearchBrowser_SingleInstance_" + (string.IsNullOrEmpty(clean) ? "user" : clean);
+            return "FindBrowser_SingleInstance_" + (string.IsNullOrEmpty(clean) ? "user" : clean);
         }
 
         private static void StartSingleInstanceListener(string pipeName, MainWindow win)

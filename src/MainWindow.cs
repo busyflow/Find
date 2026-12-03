@@ -17,7 +17,7 @@ using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     public class DownloadRecord
     {
@@ -386,7 +386,7 @@ namespace SearchBrowser
             BrowserTab.CleanupStalePrivateSessions();
             Palette.ResolveTheme();
 
-            Title = "Search";
+            Title = "Find";
             Width = 1280;
             Height = 820;
             MinWidth = 680;
@@ -398,7 +398,7 @@ namespace SearchBrowser
 
             try
             {
-                string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "search.ico");
+                string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "find.ico");
                 if (File.Exists(icoPath))
                     Icon = new BitmapImage(new Uri(icoPath));
             }
@@ -524,8 +524,8 @@ namespace SearchBrowser
                 {
                     if (_activeTab.IsLoading) _activeTab.WebView.Stop();
                     else if (_activeTab.Url == "about:blank") _activeTab.RenderBlankWall();
-                    else if (_activeTab.Url != null && _activeTab.Url.StartsWith("search://settings")) _activeTab.RenderSettingsTab();
-                    else if (_activeTab.Url != null && _activeTab.Url.StartsWith("search://history")) _activeTab.RenderHistoryTab();
+                    else if (_activeTab.Url != null && _activeTab.Url.StartsWith("find://settings")) _activeTab.RenderSettingsTab();
+                    else if (_activeTab.Url != null && _activeTab.Url.StartsWith("find://history")) _activeTab.RenderHistoryTab();
                     else _activeTab.WebView.CoreWebView2.Reload();
                 }
             });
@@ -2734,7 +2734,7 @@ namespace SearchBrowser
             catch (Exception ex)
             {
                 _sharedEnvTask = null;
-                MessageBox.Show("WebView2 failed to initialize: " + ex.Message, "Search Browser", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("WebView2 failed to initialize: " + ex.Message, "Find Browser", MessageBoxButton.OK, MessageBoxImage.Error);
                 return null;
             }
         }
@@ -3446,7 +3446,7 @@ namespace SearchBrowser
             }
             else if (type == "historyOpen")
             {
-                if (tab.Url == null || !tab.Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase)) return;
+                if (tab.Url == null || !tab.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase)) return;
                 string url = ExtractJsonValue(json, "url");
                 bool newTab = json.Contains("\"newTab\":true");
                 if (!string.IsNullOrEmpty(url))
@@ -3457,7 +3457,7 @@ namespace SearchBrowser
             }
             else if (type == "historyRemove")
             {
-                if (tab.Url == null || !tab.Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase)) return;
+                if (tab.Url == null || !tab.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase)) return;
                 string url = ExtractJsonValue(json, "url");
                 if (!string.IsNullOrEmpty(url))
                 {
@@ -3467,7 +3467,7 @@ namespace SearchBrowser
             }
             else if (type == "historyClear")
             {
-                if (tab.Url == null || !tab.Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase)) return;
+                if (tab.Url == null || !tab.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase)) return;
                 Store.History.Clear();
                 Store.SaveHistory();
                 tab.RenderHistoryTab();
@@ -3722,7 +3722,7 @@ namespace SearchBrowser
             }
             else if (type == "settingsAction")
             {
-                if (tab.Url == null || !tab.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase)) return;
+                if (tab.Url == null || !tab.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase)) return;
                 string action = ExtractJsonValue(json, "action");
                 string arg = ExtractJsonValue(json, "arg");
                 string sec = ExtractJsonValue(json, "sec");
@@ -3932,7 +3932,7 @@ namespace SearchBrowser
                     Store.SavePrefs();
                     foreach (var zt in _allTabs)
                     {
-                        if (zt.WebView != null && zt.IsWebViewInitialized && (zt.Url == null || !zt.Url.StartsWith("search://")))
+                        if (zt.WebView != null && zt.IsWebViewInitialized && (zt.Url == null || !zt.Url.StartsWith("find://")))
                             zt.WebView.ZoomFactor = Store.Prefs.DefaultZoomPercent / 100.0;
                     }
                     settingsTab.RenderSettingsTab("browsing");
@@ -3954,7 +3954,7 @@ namespace SearchBrowser
                     ShowVaultDrawer();
                     break;
                 case "openSetupWizard":
-                    CreateAndSelectTab("search://setup", false, false);
+                    CreateAndSelectTab("find://setup", false, false);
                     break;
                 case "applyGradientPreset":
                     {
@@ -4004,7 +4004,7 @@ namespace SearchBrowser
                     {
                         using (var fbd = new System.Windows.Forms.FolderBrowserDialog())
                         {
-                            fbd.Description = "Choose a shared folder (OneDrive, Dropbox, or iCloud) for Search Sync:";
+                            fbd.Description = "Choose a shared folder (OneDrive, Dropbox, or iCloud) for Find Sync:";
                             if (fbd.ShowDialog(GetWin32Owner()) == System.Windows.Forms.DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
                             {
                                 Store.Prefs.SyncFolderPath = fbd.SelectedPath;
@@ -4045,7 +4045,7 @@ namespace SearchBrowser
                     foreach (var t in _allTabs)
                     {
                         if (t.IsWebViewInitialized && t.WebView != null && t.WebView.CoreWebView2 != null &&
-                            t.Url != null && t.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase))
+                            t.Url != null && t.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase))
                         {
                             try
                             {
@@ -4274,7 +4274,7 @@ namespace SearchBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0052";
+            const string currentVersion = "0.0053";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -4290,25 +4290,25 @@ namespace SearchBrowser
                 string safeTag = Regex.Replace(tag ?? "", "[^0-9A-Za-z._-]", "");
                 if (string.IsNullOrEmpty(safeTag) || safeTag == currentVersion)
                 {
-                    MessageBox.Show("You are on the latest version (v" + currentVersion + ").", "Search Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("You are on the latest version (v" + currentVersion + ").", "Find Updates", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
-                var m = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*Search-Setup\\.exe)\"");
+                var m = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*Find-Setup\\.exe)\"");
                 if (!m.Success)
                 {
-                    MessageBox.Show("New version v" + safeTag + " is available on GitHub, but no Search-Setup.exe asset was found.", "Search Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("New version v" + safeTag + " is available on GitHub, but no Find-Setup.exe asset was found.", "Find Updates", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
                 string dlUrl = m.Groups[1].Value;
                 if (!dlUrl.StartsWith("https://github.com/" + repo + "/", StringComparison.OrdinalIgnoreCase) &&
                     !dlUrl.StartsWith("https://objects.githubusercontent.com/", StringComparison.OrdinalIgnoreCase))
                 {
-                    MessageBox.Show("Blocked untrusted update download URL.", "Search Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("Blocked untrusted update download URL.", "Find Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
-                if (MessageBox.Show("Update available: v" + safeTag + " (current: v" + currentVersion + ").\n\nDownload and install now?", "Search Updates", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (MessageBox.Show("Update available: v" + safeTag + " (current: v" + currentVersion + ").\n\nDownload and install now?", "Find Updates", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                 {
-                    string setupPath = Path.Combine(Path.GetTempPath(), "Search-Setup-" + safeTag + ".exe");
+                    string setupPath = Path.Combine(Path.GetTempPath(), "Find-Setup-" + safeTag + ".exe");
                     await Task.Run(() =>
                     {
                         using (var wc = new System.Net.WebClient())
@@ -4325,14 +4325,14 @@ namespace SearchBrowser
                 var resp = wex.Response as System.Net.HttpWebResponse;
                 if (resp != null && resp.StatusCode == System.Net.HttpStatusCode.NotFound)
                 {
-                    MessageBox.Show("You are on the latest version (v" + currentVersion + ").", "Search Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("You are on the latest version (v" + currentVersion + ").", "Find Updates", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
-                MessageBox.Show("Could not check for updates from github.com/" + repo + ":\n" + wex.Message, "Search Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Could not check for updates from github.com/" + repo + ":\n" + wex.Message, "Find Updates", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not check for updates from github.com/" + repo + ":\n" + ex.Message, "Search Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Could not check for updates from github.com/" + repo + ":\n" + ex.Message, "Find Updates", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -4369,7 +4369,7 @@ namespace SearchBrowser
 
         public async void CreateAndSelectTab(string url, bool openOmniboxIfBlank, bool isPrivate = false, string groupId = null, BrowserTab opener = null, bool background = false)
         {
-            string resolved = (string.IsNullOrWhiteSpace(url) || url == "about:blank" || url.StartsWith("search://", StringComparison.OrdinalIgnoreCase))
+            string resolved = (string.IsNullOrWhiteSpace(url) || url == "about:blank" || url.StartsWith("find://", StringComparison.OrdinalIgnoreCase))
                 ? (string.IsNullOrWhiteSpace(url) ? "about:blank" : url)
                 : (Address.TryParseUrl(url) ?? Address.SearchUrl(url));
             var tab = new BrowserTab(resolved, resolved == "about:blank" ? "New Tab" : Address.DisplayHost(resolved), false, isPrivate, Store.Prefs.ActiveSpaceId, groupId)
@@ -4406,7 +4406,7 @@ namespace SearchBrowser
 
         public async void OpenOrSelectHistoryTab()
         {
-            var existing = GetTabsForActiveSpace().FirstOrDefault(t => t.Url != null && t.Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase));
+            var existing = GetTabsForActiveSpace().FirstOrDefault(t => t.Url != null && t.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase));
             if (existing != null)
             {
                 await SelectTabAsync(existing);
@@ -4418,7 +4418,7 @@ namespace SearchBrowser
                 return;
             }
             _lastHistoryRenderedCount = Store.History.Count;
-            var tab = new BrowserTab("search://history", "History", false, false, Store.Prefs.ActiveSpaceId);
+            var tab = new BrowserTab("find://history", "History", false, false, Store.Prefs.ActiveSpaceId);
             AttachTabEvents(tab);
             InsertNewTab(tab, _activeTab);
             await SelectTabAsync(tab);
@@ -4427,7 +4427,7 @@ namespace SearchBrowser
 
         public async void OpenOrSelectSettingsTab(string section = "general")
         {
-            var existing = GetTabsForActiveSpace().FirstOrDefault(t => t.Url != null && t.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase));
+            var existing = GetTabsForActiveSpace().FirstOrDefault(t => t.Url != null && t.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase));
             if (existing != null)
             {
                 await SelectTabAsync(existing);
@@ -4442,7 +4442,7 @@ namespace SearchBrowser
                 }
                 return;
             }
-            var tab = new BrowserTab("search://settings/" + section, "Settings", false, false, Store.Prefs.ActiveSpaceId);
+            var tab = new BrowserTab("find://settings/" + section, "Settings", false, false, Store.Prefs.ActiveSpaceId);
             AttachTabEvents(tab);
             InsertNewTab(tab, _activeTab);
             await SelectTabAsync(tab);
@@ -5952,9 +5952,9 @@ namespace SearchBrowser
                         ? CoreWebView2PreferredColorScheme.Dark
                         : CoreWebView2PreferredColorScheme.Light;
                     if (t.Url == "about:blank") t.RenderBlankWall();
-                    else if (reloadSettingsTabs && t.Url != null && t.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase)) t.RenderSettingsTab();
-                    else if (reloadSettingsTabs && t.Url != null && t.Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase)) t.RenderHistoryTab();
-                    else if (t.Url != null && !t.Url.StartsWith("search://", StringComparison.OrdinalIgnoreCase)) { var _ = t.ApplySiteStyleSheetsAsync(); }
+                    else if (reloadSettingsTabs && t.Url != null && t.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase)) t.RenderSettingsTab();
+                    else if (reloadSettingsTabs && t.Url != null && t.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase)) t.RenderHistoryTab();
+                    else if (t.Url != null && !t.Url.StartsWith("find://", StringComparison.OrdinalIgnoreCase)) { var _ = t.ApplySiteStyleSheetsAsync(); }
                 }
             }
 
@@ -6921,7 +6921,7 @@ namespace SearchBrowser
                         iconEl = new TextBlock { Text = "◌", FontSize = 11, Foreground = Palette.FrameMuted, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
                     else if (tab.IsPrivate)
                         iconEl = VectorIcons.Draw(VectorIcons.EyeOffPath, Palette.FrameMuted, 12, 1.45);
-                    else if (tab.Url != null && (tab.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase) || tab.Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase)))
+                    else if (tab.Url != null && (tab.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase) || tab.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase)))
                         iconEl = CreateFaviconOrGlyph(tab, 15, true);
                     else
                         iconEl = CreateFaviconOrGlyph(tab, 15, true);
@@ -7737,7 +7737,7 @@ namespace SearchBrowser
             else
             {
                 string currentUrl = _activeTab != null ? _activeTab.Url : "";
-                _omniboxInput.Text = (currentUrl == "about:blank" || (currentUrl != null && currentUrl.StartsWith("search://"))) ? "" : Address.EditableAddress(currentUrl);
+                _omniboxInput.Text = (currentUrl == "about:blank" || (currentUrl != null && currentUrl.StartsWith("find://"))) ? "" : Address.EditableAddress(currentUrl);
             }
 
             UpdateOmniboxPlaceholder();
@@ -8955,7 +8955,7 @@ namespace SearchBrowser
 
         private void BookmarkCurrentPageAndShowCard()
         {
-            if (_activeTab == null || string.IsNullOrWhiteSpace(_activeTab.Url) || _activeTab.Url == "about:blank" || _activeTab.Url.StartsWith("search://"))
+            if (_activeTab == null || string.IsNullOrWhiteSpace(_activeTab.Url) || _activeTab.Url == "about:blank" || _activeTab.Url.StartsWith("find://"))
             {
                 ShowBookmarksPopover(_bmDoor, false);
                 return;
@@ -8984,7 +8984,7 @@ namespace SearchBrowser
         // middle-click background open, right-click Open/Rename/Remove, hairline rule, Add/Edit foot row, and inline Bookmarked Card.
         private void ShowBookmarksPopover(FrameworkElement anchor, bool openCardDirectly = false)
         {
-            bool canBookmark = _activeTab != null && !string.IsNullOrWhiteSpace(_activeTab.Url) && _activeTab.Url != "about:blank" && !_activeTab.Url.StartsWith("search://");
+            bool canBookmark = _activeTab != null && !string.IsNullOrWhiteSpace(_activeTab.Url) && _activeTab.Url != "about:blank" && !_activeTab.Url.StartsWith("find://");
             var existing = canBookmark ? Store.Bookmarks.FirstOrDefault(b => string.Equals(b.Url, _activeTab.Url, StringComparison.OrdinalIgnoreCase)) : null;
 
             var cardHost = new Border
@@ -9782,7 +9782,7 @@ namespace SearchBrowser
 
         private void ToggleBookmarkCurrentPage(bool openDrawer = true)
         {
-            if (_activeTab == null || string.IsNullOrWhiteSpace(_activeTab.Url) || _activeTab.Url == "about:blank" || _activeTab.Url.StartsWith("search://")) return;
+            if (_activeTab == null || string.IsNullOrWhiteSpace(_activeTab.Url) || _activeTab.Url == "about:blank" || _activeTab.Url.StartsWith("find://")) return;
             var existing = Store.Bookmarks.FirstOrDefault(b => string.Equals(b.Url, _activeTab.Url, StringComparison.OrdinalIgnoreCase));
             if (existing != null)
             {
@@ -9818,12 +9818,12 @@ namespace SearchBrowser
                 if (verb == "open" || verb == "newtab")
                 {
                     string u = string.IsNullOrEmpty(arg) ? "https://example.com" : arg;
-                    if (u.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase))
+                    if (u.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase))
                     {
-                        string sec = u.Length > "search://settings/".Length ? u.Substring("search://settings/".Length) : "general";
+                        string sec = u.Length > "find://settings/".Length ? u.Substring("find://settings/".Length) : "general";
                         OpenOrSelectSettingsTab(sec);
                     }
-                    else if (u.StartsWith("search://history", StringComparison.OrdinalIgnoreCase))
+                    else if (u.StartsWith("find://history", StringComparison.OrdinalIgnoreCase))
                     {
                         OpenOrSelectHistoryTab();
                     }
@@ -9876,7 +9876,7 @@ namespace SearchBrowser
         // DRAWERS: Settings, Shield, Dusk, SiteStyles, Importer, Curtain, Bookmarks, History, Vault, Extensions, Downloads
         private void ShowMenuDrawer()
         {
-            _drawerTitle.Text = "Search — Controls & Settings";
+            _drawerTitle.Text = "Find — Controls & Settings";
             _drawerContent.Children.Clear();
             SetDrawerVisible(true);
 
@@ -10012,7 +10012,7 @@ namespace SearchBrowser
             bool isDef = DefaultBrowserRegistrar.IsDefaultBrowser();
             AddSettingRow(
                 "Default Web Browser in Windows 11 (http, https, .html, .svg, .webp)",
-                isDef ? "✓ Search is your Default Browser" : "Make Search Default Browser →",
+                isDef ? "✓ Find is your Default Browser" : "Make Find Default Browser →",
                 () =>
                 {
                     DefaultBrowserRegistrar.OpenWindowsDefaultAppsSettings();
@@ -10020,7 +10020,7 @@ namespace SearchBrowser
 
             string syncPath = string.IsNullOrWhiteSpace(Store.Prefs.SyncFolderPath) ? "Off (Click to choose OneDrive / Dropbox / iCloud folder)" : Store.Prefs.SyncFolderPath;
             AddSettingRow(
-                "Search Sync Folder (Syncs Spaces, Pins & Bookmarks with Search on Mac / Oriel)",
+                "Find Sync Folder (Syncs Spaces, Pins & Bookmarks across devices)",
                 syncPath,
                 () =>
                 {
@@ -10510,7 +10510,7 @@ namespace SearchBrowser
                 ShowVaultDrawer();
                 foreach (var bt in _allTabs)
                 {
-                    if (bt.Url != null && bt.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase) && bt.IsWebViewInitialized)
+                    if (bt.Url != null && bt.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase) && bt.IsWebViewInitialized)
                         bt.RenderSettingsTab("passwords");
                 }
             });
@@ -10551,7 +10551,7 @@ namespace SearchBrowser
                     ShowVaultDrawer();
                     foreach (var bt in _allTabs)
                     {
-                        if (bt.Url != null && bt.Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase) && bt.IsWebViewInitialized)
+                        if (bt.Url != null && bt.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase) && bt.IsWebViewInitialized)
                             bt.RenderSettingsTab("passwords");
                     }
                 });

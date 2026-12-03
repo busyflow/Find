@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Ported from driceroland/Search Sources/Search/CleanLink.swift & Import.swift
     public static class CleanLink

@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Ported from driceroland/Search Sources/Search/Bench.swift & AgentControl.swift
     // Provides a local Named Pipe ("search-bench") so CLI scripts & AI coding agents can drive Search without closing it.

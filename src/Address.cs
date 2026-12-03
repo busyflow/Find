@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Exact 1:1 port of oriel-ref/src/main/address.ts & engines.ts
     public static class Address

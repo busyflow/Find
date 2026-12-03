@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Represents a single browser tab with lazy WebView2 process creation & sleeping (like Search's Tab.swift)
     public class BrowserTab
@@ -65,7 +65,7 @@ namespace SearchBrowser
             {
                 if (!string.IsNullOrWhiteSpace(CustomTitle))
                     return CustomTitle;
-                if (Url != null && Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase))
+                if (Url != null && Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase))
                     return "Settings";
                 if (!string.IsNullOrWhiteSpace(Title) && Title != "about:blank")
                     return Title;
@@ -80,7 +80,7 @@ namespace SearchBrowser
             {
                 if (!string.IsNullOrWhiteSpace(CustomLetter))
                     return CustomLetter.Substring(0, 1).ToUpperInvariant();
-                if (Url != null && Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase))
+                if (Url != null && Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase))
                     return "S";
                 string host = Address.DisplayHost(Url);
                 if (!string.IsNullOrEmpty(host))
@@ -170,7 +170,7 @@ namespace SearchBrowser
             {
                 try
                 {
-                    foreach (var d in Directory.GetDirectories(Path.GetTempPath(), "SearchBrowser_Priv*"))
+                    foreach (var d in Directory.GetDirectories(Path.GetTempPath(), "FindBrowser_Priv*"))
                     {
                         try { Directory.Delete(d, true); } catch { }
                     }
@@ -211,7 +211,7 @@ namespace SearchBrowser
             {
                 if (_sharedPrivateEnv == null || string.IsNullOrEmpty(_sharedPrivateDataDir))
                 {
-                    _sharedPrivateDataDir = Path.Combine(Path.GetTempPath(), "SearchBrowser_PrivSession_" + Guid.NewGuid().ToString("N"));
+                    _sharedPrivateDataDir = Path.Combine(Path.GetTempPath(), "FindBrowser_PrivSession_" + Guid.NewGuid().ToString("N"));
                     _sharedPrivateSeed = new Random(Guid.NewGuid().GetHashCode()).Next(1000, 999999);
                     string pArgs = BuildLeanWebViewArgs(Store.Prefs != null && Store.Prefs.BlockWebRtcLeaks);
                     var pOpts = new CoreWebView2EnvironmentOptions
@@ -384,7 +384,7 @@ namespace SearchBrowser
 
                 // Pinned tabs external-domain Peek behavior (from Peek.swift peeksFromPin)
                 if (Pinned && (Store.Prefs.PinsKeepSite || Store.Prefs.PinsOpenExternalInPeek) && e.IsUserInitiated &&
-                    !string.IsNullOrEmpty(Url) && Url != "about:blank" && !Url.StartsWith("search://"))
+                    !string.IsNullOrEmpty(Url) && Url != "about:blank" && !Url.StartsWith("find://"))
                 {
                     string hereDom = Store.RegistrableDomain(Address.DisplayHost(Url));
                     string thereDom = Store.RegistrableDomain(Address.DisplayHost(e.Uri));
@@ -417,14 +417,14 @@ namespace SearchBrowser
 
             core.DOMContentLoaded += async (s, e) =>
             {
-                if (!Url.StartsWith("about:") && !Url.StartsWith("search://"))
+                if (!Url.StartsWith("about:") && !Url.StartsWith("find://"))
                     await ApplySiteStyleSheetsAsync();
             };
 
             core.NavigationCompleted += async (s, e) =>
             {
                 IsLoading = false;
-                if (Url != null && (Url == "about:blank" || Url.StartsWith("search://", StringComparison.OrdinalIgnoreCase)))
+                if (Url != null && (Url == "about:blank" || Url.StartsWith("find://", StringComparison.OrdinalIgnoreCase)))
                 {
                     NotifyChanged();
                     return;
@@ -457,7 +457,7 @@ namespace SearchBrowser
 
             core.FaviconChanged += (s, e) =>
             {
-                if (!string.IsNullOrEmpty(core.FaviconUri) && !Url.StartsWith("about:") && !Url.StartsWith("search://"))
+                if (!string.IsNullOrEmpty(core.FaviconUri) && !Url.StartsWith("about:") && !Url.StartsWith("find://"))
                 {
                     FaviconUrl = core.FaviconUri;
                     NotifyChanged();
@@ -466,7 +466,7 @@ namespace SearchBrowser
 
             core.DocumentTitleChanged += (s, e) =>
             {
-                if (!string.IsNullOrWhiteSpace(core.DocumentTitle) && !Url.StartsWith("about:") && !Url.StartsWith("search://"))
+                if (!string.IsNullOrWhiteSpace(core.DocumentTitle) && !Url.StartsWith("about:") && !Url.StartsWith("find://"))
                 {
                     Title = core.DocumentTitle;
                     if (!IsPrivate)
@@ -569,15 +569,15 @@ namespace SearchBrowser
 
             IsWebViewInitialized = true;
 
-            if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase))
             {
                 RenderSettingsTab();
             }
-            else if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("search://setup", StringComparison.OrdinalIgnoreCase))
+            else if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("find://setup", StringComparison.OrdinalIgnoreCase))
             {
                 WebView.NavigateToString(SetupWizardHtml.Build());
             }
-            else if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("search://history", StringComparison.OrdinalIgnoreCase))
+            else if (!string.IsNullOrWhiteSpace(Url) && Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase))
             {
                 RenderHistoryTab();
             }
@@ -678,7 +678,7 @@ namespace SearchBrowser
         public async Task ApplySiteStyleSheetsAsync()
         {
             if (WebView == null || !IsWebViewInitialized || WebView.CoreWebView2 == null) return;
-            if (string.IsNullOrEmpty(Url) || Url.StartsWith("about:", StringComparison.OrdinalIgnoreCase) || Url.StartsWith("search://", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(Url) || Url.StartsWith("about:", StringComparison.OrdinalIgnoreCase) || Url.StartsWith("find://", StringComparison.OrdinalIgnoreCase))
                 return;
             try
             {
@@ -705,7 +705,7 @@ namespace SearchBrowser
         public void RenderSettingsTab(string section = "general", int scrollY = 0)
         {
             if (WebView == null || !IsWebViewInitialized || WebView.CoreWebView2 == null) return;
-            Url = "search://settings/" + section;
+            Url = "find://settings/" + section;
             Title = "Settings";
             FaviconUrl = "";
             WebView.CoreWebView2.NavigateToString(InternalPagesHtml.BuildSettingsTabHtml(section, scrollY));
@@ -714,7 +714,7 @@ namespace SearchBrowser
         public void RenderHistoryTab()
         {
             if (WebView == null || !IsWebViewInitialized || WebView.CoreWebView2 == null) return;
-            Url = "search://history";
+            Url = "find://history";
             Title = "History";
             FaviconUrl = "";
             WebView.CoreWebView2.NavigateToString(InternalPagesHtml.BuildHistoryTabHtml());
@@ -735,9 +735,9 @@ namespace SearchBrowser
         public void Navigate(string inputUrlOrSearch)
         {
             Touch();
-            if (!string.IsNullOrWhiteSpace(inputUrlOrSearch) && inputUrlOrSearch.StartsWith("search://history", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(inputUrlOrSearch) && inputUrlOrSearch.StartsWith("find://history", StringComparison.OrdinalIgnoreCase))
             {
-                Url = "search://history";
+                Url = "find://history";
                 Title = "History";
                 FaviconUrl = "";
                 if (IsWebViewInitialized && WebView != null && WebView.CoreWebView2 != null)
@@ -745,7 +745,7 @@ namespace SearchBrowser
                 NotifyChanged();
                 return;
             }
-            if (!string.IsNullOrWhiteSpace(inputUrlOrSearch) && inputUrlOrSearch.StartsWith("search://settings", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(inputUrlOrSearch) && inputUrlOrSearch.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase))
             {
                 Url = inputUrlOrSearch;
                 Title = "Settings";
@@ -754,7 +754,7 @@ namespace SearchBrowser
                 {
                     string sec = "general";
                     int idx = inputUrlOrSearch.LastIndexOf('/');
-                    if (idx > "search://settings".Length - 1 && idx + 1 < inputUrlOrSearch.Length)
+                    if (idx > "find://settings".Length - 1 && idx + 1 < inputUrlOrSearch.Length)
                         sec = inputUrlOrSearch.Substring(idx + 1);
                     RenderSettingsTab(sec);
                 }

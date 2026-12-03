@@ -5,15 +5,15 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Windows;
 
-[assembly: AssemblyTitle("Search for Windows Setup")]
-[assembly: AssemblyDescription("One-click installer for Search for Windows (Unofficial MIT port of Search for macOS)")]
+[assembly: AssemblyTitle("Find for Windows Setup")]
+[assembly: AssemblyDescription("One-click installer for Find for Windows")]
 [assembly: AssemblyCompany("busyflow (Community Port)")]
-[assembly: AssemblyProduct("Search for Windows")]
+[assembly: AssemblyProduct("Find for Windows")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Office Commun / busyflow (MIT License)")]
-[assembly: AssemblyVersion("0.0.44.0")]
-[assembly: AssemblyFileVersion("0.0.44.0")]
+[assembly: AssemblyVersion("0.0.53.0")]
+[assembly: AssemblyFileVersion("0.0.53.0")]
 
-namespace SearchSetup
+namespace FindSetup
 {
     public static class SetupProgram
     {
@@ -30,7 +30,7 @@ namespace SearchSetup
             var app = new Application();
             var win = new Window
             {
-                Title = "Search Browser Setup",
+                Title = "Find Browser Setup",
                 Width = 440,
                 Height = 330,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
@@ -41,14 +41,14 @@ namespace SearchSetup
             var root = new System.Windows.Controls.StackPanel { Margin = new Thickness(24) };
             root.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = "Install Search Browser",
+                Text = "Install Find Browser",
                 FontSize = 20,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 0, 0, 6)
             });
             root.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = "Native Windows x64 + WebView2 browser (v0.0052)\nDestination: %LOCALAPPDATA%\\Programs\\Search",
+                Text = "Native Windows x64 + WebView2 browser (v0.0053)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
                 FontSize = 12.5,
                 Foreground = System.Windows.Media.Brushes.DimGray,
                 Margin = new Thickness(0, 0, 0, 16)
@@ -57,7 +57,7 @@ namespace SearchSetup
             var chkDesktop = new System.Windows.Controls.CheckBox { Content = "Create Desktop shortcut", IsChecked = true, Margin = new Thickness(0, 0, 0, 8) };
             var chkStart = new System.Windows.Controls.CheckBox { Content = "Create Start Menu shortcut", IsChecked = true, Margin = new Thickness(0, 0, 0, 8) };
             var chkDefault = new System.Windows.Controls.CheckBox { Content = "Open Windows Default Apps after install", IsChecked = true, Margin = new Thickness(0, 0, 0, 8) };
-            var chkLaunch = new System.Windows.Controls.CheckBox { Content = "Launch Search when setup finishes", IsChecked = true, Margin = new Thickness(0, 0, 0, 16) };
+            var chkLaunch = new System.Windows.Controls.CheckBox { Content = "Launch Find when setup finishes", IsChecked = true, Margin = new Thickness(0, 0, 0, 16) };
             root.Children.Add(chkDesktop);
             root.Children.Add(chkStart);
             root.Children.Add(chkDefault);
@@ -74,7 +74,7 @@ namespace SearchSetup
             {
                 installBtn.IsEnabled = false;
                 cancelBtn.IsEnabled = false;
-                statusText.Text = "Installing Search Browser...";
+                statusText.Text = "Installing Find Browser...";
                 try
                 {
                     RunInstall(chkDesktop.IsChecked == true, chkStart.IsChecked == true, chkLaunch.IsChecked == true, chkDefault.IsChecked == true);
@@ -83,7 +83,7 @@ namespace SearchSetup
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Search installation failed: " + ex.Message, "Search Setup", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show("Find installation failed: " + ex.Message, "Find Setup", MessageBoxButton.OK, MessageBoxImage.Error);
                     installBtn.IsEnabled = true;
                     cancelBtn.IsEnabled = true;
                     statusText.Text = "";
@@ -101,16 +101,16 @@ namespace SearchSetup
         {
             string installDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                @"Programs\Search");
+                @"Programs\Find");
 
-            foreach (var proc in Process.GetProcessesByName("Search"))
+            foreach (var proc in Process.GetProcessesByName("Find"))
             {
                 try { proc.Kill(); proc.WaitForExit(2000); } catch { }
             }
 
             Directory.CreateDirectory(installDir);
 
-            string tempZip = Path.Combine(Path.GetTempPath(), "search-payload-" + Guid.NewGuid().ToString("N") + ".zip");
+            string tempZip = Path.Combine(Path.GetTempPath(), "find-payload-" + Guid.NewGuid().ToString("N") + ".zip");
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
             {
                 if (stream == null)
@@ -138,8 +138,8 @@ namespace SearchSetup
             }
             try { File.Delete(tempZip); } catch { }
 
-            string installedExe = Path.Combine(installDir, "Search.exe");
-            string installedIco = Path.Combine(installDir, "search.ico");
+            string installedExe = Path.Combine(installDir, "Find.exe");
+            string installedIco = Path.Combine(installDir, "find.ico");
 
             var regProc = Process.Start(new ProcessStartInfo
             {
@@ -151,9 +151,9 @@ namespace SearchSetup
             if (regProc != null) regProc.WaitForExit(4000);
 
             if (desktopShortcut)
-                CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Search.lnk"), installedExe, installDir, installedIco);
+                CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Find.lnk"), installedExe, installDir, installedIco);
             if (startShortcut)
-                CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Search.lnk"), installedExe, installDir, installedIco);
+                CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Find.lnk"), installedExe, installDir, installedIco);
 
             if (launchAfter)
             {
@@ -169,7 +169,7 @@ namespace SearchSetup
             {
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = "ms-settings:defaultapps?registeredAppUser=Search",
+                    FileName = "ms-settings:defaultapps?registeredAppUser=Find",
                     UseShellExecute = true
                 });
             }
@@ -185,7 +185,7 @@ namespace SearchSetup
                 lnk.TargetPath = targetExe;
                 lnk.WorkingDirectory = workingDir;
                 lnk.IconLocation = File.Exists(iconPath) ? iconPath : (targetExe + ",0");
-                lnk.Description = "Search — A small, fast, quiet web browser for Windows";
+                lnk.Description = "Find — A small, fast, quiet web browser for Windows";
                 lnk.Save();
             }
             catch { }

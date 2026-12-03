@@ -7,7 +7,7 @@ using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     public enum AppearanceMode { System, Light, Dark }
     public enum TabBarLayout { Left, Top }
@@ -365,7 +365,7 @@ namespace SearchBrowser
             if (string.IsNullOrEmpty(SleepLevel)) SleepLevel = "Normal";
             if (string.IsNullOrEmpty(CloseIdleTabs)) CloseIdleTabs = "Never";
             if (string.IsNullOrEmpty(ShiftReturnEngine)) ShiftReturnEngine = "Off";
-            if (string.IsNullOrEmpty(FloatingVideoHost)) FloatingVideoHost = "Search's window";
+            if (string.IsNullOrEmpty(FloatingVideoHost) || FloatingVideoHost == "Search's window") FloatingVideoHost = "Find's window";
             if (string.IsNullOrEmpty(AutoFloatVideo)) AutoFloatVideo = "Switching tabs";
             if (DefaultZoomPercent <= 0) DefaultZoomPercent = 100;
             if (string.IsNullOrEmpty(ProxyMode)) ProxyMode = "Off, or Windows' own";
@@ -377,7 +377,7 @@ namespace SearchBrowser
     {
         public static readonly string RootDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SearchBrowser");
+            "FindBrowser");
 
         public static readonly string WebViewDataDir = Path.Combine(RootDir, "WebView2Data");
         public static readonly string ExtensionsDir = Path.Combine(RootDir, "Extensions");
@@ -398,6 +398,26 @@ namespace SearchBrowser
             Directory.CreateDirectory(RootDir);
             Directory.CreateDirectory(WebViewDataDir);
             Directory.CreateDirectory(ExtensionsDir);
+
+            // One-time migration from legacy SearchBrowser profile folder
+            try
+            {
+                string legacyDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "SearchBrowser");
+                if (Directory.Exists(legacyDir) && !File.Exists(Path.Combine(RootDir, "prefs.json")))
+                {
+                    string[] jsonFiles = { "prefs.json", "spaces.json", "session.json", "groups.json", "bookmarks.json", "history.json", "hidden.json", "styles.json", "vault.json", "extensions.json" };
+                    foreach (var jf in jsonFiles)
+                    {
+                        string src = Path.Combine(legacyDir, jf);
+                        string dst = Path.Combine(RootDir, jf);
+                        if (File.Exists(src) && !File.Exists(dst))
+                            File.Copy(src, dst, false);
+                    }
+                }
+            }
+            catch { }
 
             Prefs = LoadJson<AppPreferences>("prefs.json");
             if (Prefs == null)
@@ -440,7 +460,7 @@ namespace SearchBrowser
 
         public static void RecordHistory(string url, string title)
         {
-            if (string.IsNullOrWhiteSpace(url) || url.StartsWith("about:") || url.StartsWith("data:") || url.StartsWith("search:"))
+            if (string.IsNullOrWhiteSpace(url) || url.StartsWith("about:") || url.StartsWith("data:") || url.StartsWith("find:") || url.StartsWith("search:"))
                 return;
 
             var existing = History.FirstOrDefault(h => string.Equals(h.Url, url, StringComparison.OrdinalIgnoreCase));
@@ -476,7 +496,7 @@ namespace SearchBrowser
 
             host = NormalizeHost(host);
             byte[] bytes = Encoding.UTF8.GetBytes(plainPassword);
-            byte[] enc = ProtectedData.Protect(bytes, Encoding.UTF8.GetBytes("SearchBrowser.Vault:" + host), DataProtectionScope.CurrentUser);
+            byte[] enc = ProtectedData.Protect(bytes, Encoding.UTF8.GetBytes("FindBrowser.Vault:" + host), DataProtectionScope.CurrentUser);
             string b64 = Convert.ToBase64String(enc);
 
             var existing = Logins.FirstOrDefault(l =>
@@ -506,8 +526,16 @@ namespace SearchBrowser
             try
             {
                 byte[] enc = Convert.FromBase64String(login.EncryptedPasswordBase64);
-                byte[] dec = ProtectedData.Unprotect(enc, Encoding.UTF8.GetBytes("SearchBrowser.Vault:" + login.Host), DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(dec);
+                try
+                {
+                    byte[] dec = ProtectedData.Unprotect(enc, Encoding.UTF8.GetBytes("FindBrowser.Vault:" + login.Host), DataProtectionScope.CurrentUser);
+                    return Encoding.UTF8.GetString(dec);
+                }
+                catch
+                {
+                    byte[] decLegacy = ProtectedData.Unprotect(enc, Encoding.UTF8.GetBytes("SearchBrowser.Vault:" + login.Host), DataProtectionScope.CurrentUser);
+                    return Encoding.UTF8.GetString(decLegacy);
+                }
             }
             catch
             {

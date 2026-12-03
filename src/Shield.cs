@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Ported directly from driceroland/Search Sources/Search/Shield.swift & YouTubeAds.swift
     public static class Shield

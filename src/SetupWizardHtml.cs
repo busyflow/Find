@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     public static class SetupWizardHtml
     {
@@ -49,7 +49,7 @@ namespace SearchBrowser
 <html>
 <head>
 <meta charset='utf-8'>
-<title>Welcome to Search</title>
+<title>Welcome to Find</title>
 <style>
   :root {
     --bg: " + bg + @";
@@ -517,13 +517,13 @@ namespace SearchBrowser
 
     if (state.step === 0) {
       title.textContent = 'A Simpler Browser';
-      sub.textContent = 'Fast, calm, and built natively for Windows. Answer a few quick questions to tailor Search to how you browse — or skip anytime.';
+      sub.textContent = 'Fast, calm, and built natively for Windows. Answer a few quick questions to tailor Find to how you browse — or skip anytime.';
       body.innerHTML = ""<div class='import-box'><div><div class='import-title'>Takes under 30 seconds</div><div class='import-sub'>Switch tabs, look, window buttons, and import from Arc, Ardia, Opera GX, Chrome, Edge, Zen, or Firefox.</div></div></div>"";
-      right.innerHTML = renderMock('normal') + ""<div class='badge-pill'>Search for Windows</div>"";
+      right.innerHTML = renderMock('normal') + ""<div class='badge-pill'>Find for Windows</div>"";
     }
     else if (state.step === 1) {
       title.textContent = 'Where are you coming from?';
-      sub.textContent = 'Search sets itself up the way you are used to.';
+      sub.textContent = 'Find sets itself up the way you are used to.';
       var foundHtml = '';
       var othersHtml = '';
       allBrowsers.forEach(function(b) {

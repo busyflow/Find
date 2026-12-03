@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Builds the 1:1 internal pages for Search (New Tab empty page with centered field & bottom-right gear,
-    // and the full-page Settings tab `search://settings` matching Oriel/Search's Settings.tsx & settings.css to the pixel!)
+    // and the full-page Settings tab `find://settings` matching Oriel/Search's Settings.tsx & settings.css to the pixel!)
     public static class InternalPagesHtml
     {
         public static string BuildNewTabHtml()
@@ -872,7 +872,7 @@ namespace SearchBrowser
         <div class='card-st'>
           <div class='sr'><div class='sr-main'>
             <div class='sr-tile'><svg viewBox='0 0 16 16'><path d='M6.5 9.5 9.5 6.5M5.5 7.5l-1.3 1.3a2.1 2.1 0 0 0 3 3l1.3-1.3M10.5 8.5l1.3-1.3a2.1 2.1 0 0 0-3-3L7.5 5.5'/></svg></div>
-            <div class='sr-words'><div class='sr-title'>Open links from other apps</div><div class='sr-detail'>Make Search the browser Outlook, Slack, Discord and the rest send links to</div></div>
+            <div class='sr-words'><div class='sr-title'>Open links from other apps</div><div class='sr-detail'>Make Find the browser Outlook, Slack, Discord and the rest send links to</div></div>
             <div class='sr-control'><button class='pill-st " + (isDefault ? "" : "filled") + @"' onclick=""act('makeDefault')"">" + (isDefault ? "Default ✓" : "Make default") + @"</button></div>
           </div></div>
           <div class='st-rule'></div>
@@ -1547,8 +1547,8 @@ namespace SearchBrowser
         <div class='card-st'>
           <div class='sr'><div class='sr-main'>
             <div class='sr-tile'><svg viewBox='0 0 16 16'><rect x='2.5' y='3.5' width='11' height='9' rx='1.5'/><rect x='8' y='7.5' width='4.5' height='3.5' rx='0.8'/></svg></div>
-            <div class='sr-words'><div class='sr-title'>The floating video " + Info("Picture-in-Picture style") + @"</div><div class='sr-detail'>Search's window, or Chromium's picture in picture</div></div>
-            <div class='sr-control'>" + Seg("FloatingVideoHost", p.FloatingVideoHost, "Search's window", "Picture in picture") + @"</div>
+            <div class='sr-words'><div class='sr-title'>The floating video " + Info("Picture-in-Picture style") + @"</div><div class='sr-detail'>Find's window, or Chromium's picture in picture</div></div>
+            <div class='sr-control'>" + Seg("FloatingVideoHost", p.FloatingVideoHost, "Find's window", "Picture in picture") + @"</div>
           </div></div>
           <div class='st-rule'></div>
           <div class='sr'>
@@ -1996,7 +1996,7 @@ namespace SearchBrowser
           <div class='st-rule'></div>
           <div class='sr'><div class='sr-main'>
             <div class='sr-tile'><svg viewBox='0 0 16 16'><rect x='2.5' y='3.5' width='11' height='9' rx='1.5'/></svg></div>
-            <div class='sr-words'><div class='sr-title'>Open in a small window " + Info("Quick preview window from global launcher") + @"</div><div class='sr-detail'>Return opens the page in a small window over the app you're in, not in Search's window</div></div>
+            <div class='sr-words'><div class='sr-title'>Open in a small window " + Info("Quick preview window from global launcher") + @"</div><div class='sr-detail'>Return opens the page in a small window over the app you're in, not in Find's window</div></div>
             <div class='sr-control'>" + Sw("GlobalOpenInSmallWindow", p.GlobalOpenInSmallWindow) + @"</div>
           </div></div>
         </div>
@@ -2096,8 +2096,8 @@ namespace SearchBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Search for Windows — v0.0052</div>
-                <div class='sr-detail'>Native Windows x64 + WebView2 port of driceroland/Search with Oriel UI design tokens. Lightweight ~290 KB executable, zero bundled Chromium or Electron overhead.</div>
+                <div class='sr-title'>Find for Windows — v0.0053</div>
+                <div class='sr-detail'>Native Windows x64 + WebView2 browser with Oriel UI design tokens. Lightweight native executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>
                 <button class='pill-st filled' onclick=""act('checkForUpdates')"">Check for updates</button>

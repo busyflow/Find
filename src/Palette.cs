@@ -2,7 +2,7 @@ using System;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Exact 1:1 color tokens from oriel-ref/src/shared/tokens.css & driceroland/Search Design.swift
     public static class Palette

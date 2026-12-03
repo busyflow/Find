@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace SearchBrowser
+namespace FindBrowser
 {
     // Ported directly from driceroland/Search Sources/Search/Crx.swift
     public static class CrxInstaller
