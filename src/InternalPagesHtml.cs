@@ -2096,7 +2096,7 @@ namespace FindBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Find for Windows — v0.0056</div>
+                <div class='sr-title'>Find for Windows — v0.0057</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 browser with Oriel UI design tokens. Lightweight native executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>

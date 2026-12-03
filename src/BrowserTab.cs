@@ -337,7 +337,7 @@ namespace FindBrowser
 
                     if (Shield.ShouldBlockRequest(e.Request.Uri, Url))
                     {
-                        e.Response = core.Environment.CreateWebResourceResponse(Stream.Null, 403, "Blocked by Search Shield", "");
+                        e.Response = core.Environment.CreateWebResourceResponse(Stream.Null, 403, "Blocked by Find Shield", "");
                     }
                 }
                 catch { }
@@ -356,6 +356,19 @@ namespace FindBrowser
                 if (string.IsNullOrEmpty(e.Uri) || e.Uri.StartsWith("data:") || e.Uri == "about:blank")
                 {
                     return;
+                }
+
+                // Block top-level ad/popunder/malvertising redirects (including unsolicited cross-domain redirects)
+                string curHost = !string.IsNullOrEmpty(Url) ? Address.DisplayHost(Url) : "";
+                if (Store.Prefs != null && Store.Prefs.ShieldEnabled && !Shield.IsPaused(curHost))
+                {
+                    if (Shield.IsPopunderOrAdRedirect(e.Uri) ||
+                        (!e.IsUserInitiated && !string.IsNullOrEmpty(Url) && Url != "about:blank" && !Url.StartsWith("find://") && Shield.IsSuspiciousPopupUrl(e.Uri, Url)))
+                    {
+                        Shield.BlockedCountTotal++;
+                        e.Cancel = true;
+                        return;
+                    }
                 }
 
                 if (Store.Prefs.TryHttpsFirst && e.Uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
@@ -487,16 +500,11 @@ namespace FindBrowser
             core.NewWindowRequested += (s, e) =>
             {
                 string u = e.Uri ?? "";
-                // Maximum-strength anti-popunder / anti-redirect blocking (keeps YouTube untouched)
-                if (Shield.IsPopunderOrAdRedirect(u) || Shield.ShouldBlockRequest(u, Url ?? ""))
-                {
-                    e.Handled = true;
-                    return;
-                }
-                // Allow OAuth/login popups (e.g. "Sign in with Google" on X/Twitter) to open natively so window.opener stays intact!
+                // Allow OAuth/login popups (e.g. "Sign in with Google") to open natively so window.opener stays intact!
                 bool isAuthPopup = u.IndexOf("accounts.google.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("appleid.apple.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("login.microsoftonline.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                   u.IndexOf("login.live.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("oauth", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("/login", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    u.IndexOf("/signin", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -504,6 +512,22 @@ namespace FindBrowser
                 {
                     return;
                 }
+
+                // Maximum-strength popup, popunder & ad-redirect blocking
+                string curHost = !string.IsNullOrEmpty(Url) ? Address.DisplayHost(Url) : "";
+                if (Store.Prefs != null && Store.Prefs.ShieldEnabled && !Shield.IsPaused(curHost))
+                {
+                    if (!e.IsUserInitiated ||
+                        Shield.IsSuspiciousPopupUrl(u, Url ?? "") ||
+                        Shield.IsPopunderOrAdRedirect(u) ||
+                        Shield.ShouldBlockRequest(u, Url ?? ""))
+                    {
+                        Shield.BlockedCountTotal++;
+                        e.Handled = true;
+                        return;
+                    }
+                }
+
                 e.Handled = true;
                 if (!string.IsNullOrWhiteSpace(e.Uri))
                 {

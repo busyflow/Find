@@ -4,41 +4,74 @@ using System.Linq;
 
 namespace FindBrowser
 {
-    // Ported directly from driceroland/Search Sources/Search/Shield.swift & YouTubeAds.swift
+    // High-performance Ad, Tracker, Popunder, Clickjack & Redirect Shield (strict C# 5)
     public static class Shield
     {
         public static int BlockedCountTotal = 0;
         public static readonly int SessionFingerprintSeed = new Random().Next(1000, 999999);
 
+        // O(1) HashSet of ad networks, trackers, analytics, fingerprinters & malvertising hosts
         public static readonly HashSet<string> UnwantedDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            // Ad networks & exchanges
+            // Major Ad Networks & Exchanges
             "doubleclick.net", "googlesyndication.com", "googleadservices.com",
             "googletagservices.com", "google-analytics.com", "googletagmanager.com",
-            "adservice.google.com", "amazon-adsystem.com", "adnxs.com", "adsrvr.org",
-            "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "outbrainimg.com",
+            "adservice.google.com", "adtrafficquality.google", "fundingchoicesmessages.google.com",
+            "amazon-adsystem.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",
+            "taboola.com", "taboolasyndication.com", "outbrain.com", "outbrainimg.com", "outbrain.org",
             "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com",
             "smartadserver.com", "sharethrough.com", "indexww.com", "bidswitch.net",
             "33across.com", "teads.tv", "moatads.com", "adroll.com", "revcontent.com",
             "mgid.com", "zergnet.com", "zemanta.com", "mediavine.com", "adthrive.com",
-            "ezoic.net", "nitropay.com", "playwire.com", "freestar.com", "snigelweb.com",
-            "primis.tech", "connatix.com", "jwpltx.com", "yieldmo.com", "triplelift.com",
-            "gumgum.com", "kargo.com", "lijit.com", "sovrn.com", "spotxchange.com",
-            "springserve.com", "stickyadstv.com", "tidaltv.com", "tremorhub.com",
-            "undertone.com", "vungle.com", "unityads.unity3d.com", "applovin.com",
+            "raptive.com", "ezoic.net", "ezoic.com", "nitropay.com", "playwire.com",
+            "freestar.com", "snigelweb.com", "primis.tech", "connatix.com", "jwpltx.com",
+            "yieldmo.com", "triplelift.com", "gumgum.com", "kargo.com", "lijit.com",
+            "sovrn.com", "spotxchange.com", "springserve.com", "stickyadstv.com", "tidaltv.com",
+            "tremorhub.com", "undertone.com", "vungle.com", "unityads.unity3d.com", "applovin.com",
             "ironsrc.com", "chartboost.com", "inmobi.com", "mopub.com", "smaato.net",
             "adcolony.com", "adform.net", "adition.com", "adkernel.com", "admanmedia.com",
             "admixer.net", "adocean.pl", "adrecover.com", "adsafeprotected.com",
             "doubleverify.com", "integralads.com", "iasds01.com", "flashtalking.com",
             "serving-sys.com", "sizmek.com", "innovid.com", "celtra.com", "media.net",
-            "contextweb.com", "pulsepoint.com", "sonobi.com", "rhythmone.com",
-            "gumgum.com", "cpx.to", "exoclick.com", "popads.net", "popcash.net",
-            "propellerads.com", "trafficjunky.net", "juicyads.com", "adsterra.com",
+            "contextweb.com", "pulsepoint.com", "sonobi.com", "rhythmone.com", "cpx.to",
             "intergient.com", "btloader.com", "ad-delivery.net", "mentorsticks.com",
-            "dns-finder.com", "confiant-integrations.net", "fundingchoicesmessages.google.com",
+            "dns-finder.com", "confiant-integrations.net", "zedo.com", "advertising.com",
+            "adtech.de", "adtechus.com", "ads.yahoo.com", "gemini.yahoo.com",
+            "pubfuture.com", "setupad.com", "venatusmedia.com", "vntsm.com", "aniview.com",
+            "vidoomy.com", "smartclip.net", "seedtag.com", "justpremium.com", "360yield.com",
+            "improvedigital.com", "districtm.io", "emxdgt.com", "yieldlove.com",
+            "onetag-sys.com", "richaudience.com", "unruly.co", "adyoulike.com",
+            "adblockanalytics.com", "blockthrough.com", "getadmiral.com", "admiral.com",
+            "infolinks.com", "buysellads.com", "carbonads.net", "servedby-buysellads.com",
+            "ethicalads.io", "revjet.com", "lkqd.net", "spotx.tv", "an.yandex.ru",
+            "yastatic.net", "adfox.ru", "begun.ru", "ads.pubmatic.com", "prebid.org",
 
-            // Analytics, telemetry & session replay
-            "scorecardresearch.com", "quantserve.com", "chartbeat.com", "chartbeat.net",
+            // Popunder, Pop-up, Push-Spam & Redirect Ad Networks
+            "popads.net", "popcash.net", "propellerads.com", "propellerclick.com", "propeller-tracking.com",
+            "monetag.com", "alwingulla.com", "otieu.com", "glizauvo.net", "dolohen.com",
+            "onclickalgo.com", "onclickads.net", "onclickmax.com", "onclickperformance.com",
+            "onclicka.com", "onclckmn.com", "onclckds.com", "onclckbnr.com",
+            "exoclick.com", "exosrv.com", "exdynsrv.com", "realsrv.com", "syndication.realsrv.com",
+            "juicyads.com", "trafficjunky.net", "trafficjunky.com", "trafficstars.com", "tsdtocl.com",
+            "trafficforce.com", "eroadvertising.com", "plugrush.com", "twinred.com",
+            "adsterra.com", "adsterratools.com", "highperformanceformat.com", "topcreativeformat.com",
+            "profitablegatecpm.com", "effectivegatecpm.com", "highrevenuegate.com", "wayfarerdaydream.com",
+            "hilltopads.net", "hilltopads.com", "clickadu.com", "clickaine.com", "galaksion.com",
+            "admaven.com", "ad-maven.com", "adcash.com", "acscdn.com", "acint.net",
+            "bidvertiser.com", "revenuehits.com", "richads.com", "richpush.co", "evadav.com",
+            "pushground.com", "rollerads.com", "daoad.com", "mondiad.com", "adspyglass.com",
+            "adskeeper.com", "adskeeper.co.uk", "pushame.com", "pushwhy.com", "pushub.net",
+            "notix.io", "izooto.com", "gravitec.net", "subscribers.com", "aimtell.com",
+            "popunder.net", "popmyads.com", "popundertotal.com", "popunderjs.com",
+            "betteradsystem.com", "cdnondemand.org", "cloudcloudfront.com", "d1z2jf7jlzjs58.cloudfront.net",
+            "go2cloud.org", "hasoffers.com", "voluumtrk.com", "voluumtrk2.com", "bemobtrk.com",
+            "binom.org", "redtrack.io", "keitaro.io", "clickdealer.com", "maxbounty.com",
+            "cpagrip.com", "cpabuild.com", "ogads.com", "adworkmedia.com", "mylead.global",
+            "adf.ly", "shorte.st", "sh.st", "ouo.io", "ouo.press", "bc.vc", "shrinkme.io",
+            "exe.io", "fc.lc", "linkvertise.com", "loot-link.com", "lootdest.org",
+
+            // Analytics, Telemetry & Session Replay
+            "scorecardresearch.com", "quantserve.com", "quantcount.com", "chartbeat.com", "chartbeat.net",
             "hotjar.com", "hotjar.io", "mouseflow.com", "fullstory.com", "clarity.ms",
             "mixpanel.com", "amplitude.com", "segment.com", "segment.io", "logrocket.com",
             "logrocket.io", "crazyegg.com", "luckyorange.com", "inspectlet.com",
@@ -53,7 +86,7 @@ namespace FindBrowser
             "counter.yadro.ru", "statcounter.com", "histats.com", "parsely.com",
             "pingdom.net", "rum-static.pingdom.net", "go-mpulse.net", "mpstat.us",
 
-            // Fingerprinting & identity / data brokers
+            // Fingerprinting & Identity / Data Brokers
             "fingerprintjs.com", "fpjs.io", "fpnpmcdn.net", "iovation.com", "threatmetrix.com",
             "bluekai.com", "krxd.net", "exelator.com", "rlcdn.com", "liveramp.com",
             "tapad.com", "agkn.com", "crwdcntrl.net", "lotame.com", "eyeota.net",
@@ -61,7 +94,7 @@ namespace FindBrowser
             "permutive.com", "permutive.app", "narrativ.com", "skimresources.com",
             "viglink.com", "bounceexchange.com", "bouncex.net", "wunderkind.co",
 
-            // Social tracking pixels & marketing automation
+            // Social Tracking Pixels & Marketing Automation
             "branch.io", "appsflyer.com", "adjust.com", "singular.net", "kochava.com",
             "analytics.tiktok.com", "business-api.tiktok.com", "mon.tiktokv.com",
             "connect.facebook.net", "pixel.facebook.com", "an.facebook.com",
@@ -75,15 +108,68 @@ namespace FindBrowser
             "fls-na.amazon.com", "unagi.amazon.com", "fls-eu.amazon.com"
         };
 
+        // O(1) HashSet of aggressive popunder, redirect & malvertising domains (blocked even on top-level nav / popups)
+        public static readonly HashSet<string> PopunderAndRedirectHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "popads.net", "popcash.net", "propellerads.com", "propellerclick.com", "propeller-tracking.com",
+            "monetag.com", "alwingulla.com", "otieu.com", "glizauvo.net", "dolohen.com",
+            "onclickalgo.com", "onclickads.net", "onclickmax.com", "onclickperformance.com",
+            "onclicka.com", "onclckmn.com", "onclckds.com", "onclckbnr.com",
+            "exoclick.com", "exosrv.com", "exdynsrv.com", "realsrv.com", "syndication.realsrv.com",
+            "juicyads.com", "trafficjunky.com", "trafficjunky.net", "trafficstars.com", "tsdtocl.com",
+            "trafficforce.com", "eroadvertising.com", "plugrush.com", "twinred.com",
+            "adsterra.com", "adsterratools.com", "highperformanceformat.com", "topcreativeformat.com",
+            "profitablegatecpm.com", "effectivegatecpm.com", "highrevenuegate.com", "wayfarerdaydream.com",
+            "hilltopads.net", "hilltopads.com", "clickadu.com", "clickaine.com", "galaksion.com",
+            "admaven.com", "ad-maven.com", "adcash.com", "acscdn.com", "acint.net",
+            "bidvertiser.com", "revenuehits.com", "richads.com", "richpush.co", "evadav.com",
+            "pushground.com", "rollerads.com", "daoad.com", "mondiad.com", "adspyglass.com",
+            "adskeeper.com", "adskeeper.co.uk", "pushame.com", "pushwhy.com", "pushub.net",
+            "popunder.net", "popmyads.com", "popundertotal.com", "popunderjs.com",
+            "mgid.com", "revcontent.com", "taboola.com", "outbrain.com", "zedo.com",
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adnxs.com",
+            "pubmatic.com", "rubiconproject.com", "criteo.com", "openx.net", "casalemedia.com",
+            "smartadserver.com", "bidswitch.net", "adsrvr.org", "mediavine.com", "adthrive.com",
+            "ezoic.net", "raptive.com", "adroll.com", "moatads.com",
+            "voluumtrk.com", "voluumtrk2.com", "bemobtrk.com", "go2cloud.org", "hasoffers.com",
+            "cpagrip.com", "cpabuild.com", "ogads.com", "adworkmedia.com"
+        };
+
+        // Fast third-party ad/tracker subdomain prefixes
+        private static readonly string[] ThirdPartyAdSubdomainPrefixes = new[]
+        {
+            "ads.", "ad.", "adserver.", "adservice.", "adsrv.", "adtech.", "adsystem.",
+            "pop.", "pops.", "popunder.", "popads.", "clk.", "click.", "clicks.",
+            "track.", "tracker.", "tracking.", "trk.", "pixel.", "telemetry.",
+            "metrics.", "analytics.", "beacon.", "banner.", "banners.", "promo.", "syndication."
+        };
+
+        // Fast third-party URL path/query signatures for ads & popunders
+        private static readonly string[] ThirdPartyAdUrlTokens = new[]
+        {
+            "/pagead/", "/adserver/", "/adclick", "/popunder", "/clickunder",
+            "/pop.js", "/pu.js", "/ads.js", "/adsbygoogle", "/prebid", "/vast.xml",
+            "/vpaid", "/ima3.js", "/banner_ad", "/ad_unit", "/adunit", "/sponsored/",
+            "clicktrack", "zoneid=", "popunder=", "ad_type=", "adformat="
+        };
+
         public static readonly string[] CosmeticSlots = new[]
         {
             ".adsbygoogle", "ins.adsbygoogle", "[id^=\"google_ads_\"]",
             "[id^=\"div-gpt-ad\"]", "[id^=\"taboola-\"]", "#taboola-below-article",
+            "[id^=\"outbrain_\"]", ".OUTBRAIN", "[id^=\"mgid\"]", ".mgbox",
             "iframe[src*=\"doubleclick.net\"]", "iframe[src*=\"googlesyndication\"]",
-            "iframe[src*=\"amazon-adsystem\"]",
+            "iframe[src*=\"amazon-adsystem\"]", "iframe[src*=\"adsterra\"]",
+            "iframe[src*=\"exoclick\"]", "iframe[src*=\"popads\"]", "iframe[src*=\"propellerads\"]",
+            "iframe[src*=\"trafficjunky\"]", "iframe[src*=\"juicyads\"]", "iframe[src*=\"hilltopads\"]",
+            "iframe[src*=\"adserver\"]", "iframe[src*=\"/ads/\"]",
             ".ad-slot", ".ad-slot-container", ".top-banner-ad-container",
             ".ad-leaderboard", ".ad-billboard", ".ad-giga", ".ad-mpu", ".ad-mrec",
-            ".ad-unit", ".adunit", ".adslot", ".dfp-ad", ".gpt-ad", ".w_ad"
+            ".ad-unit", ".adunit", ".adslot", ".dfp-ad", ".gpt-ad", ".w_ad",
+            ".ad-banner", ".ad-wrapper", ".ad-container", ".ads-container",
+            ".sticky-ad", ".ad-sticky", ".bottom-ad", ".footer-ad", ".sidebar-ad",
+            ".sponsored-content", ".native-ad", "[data-ad-slot]", "[data-google-query-id]",
+            ".fc-ab-root", ".adblock-modal", ".adblock-overlay", "#adblock-notice"
         };
 
         public static readonly string[] RedditSlots = new[]
@@ -98,17 +184,28 @@ namespace FindBrowser
             "/youtubei/v1/player/ad_break", "/pcs/activeview"
         };
 
-        public static readonly string[] PopunderAndRedirectHosts = new[]
+        private static bool MatchesHostSet(HashSet<string> set, string host)
         {
-            "popads.net", "popcash.net", "propellerads.com", "exoclick.com", "juicyads.com",
-            "trafficjunky.com", "adsterra.com", "hilltopads.net", "clickadu.com", "monetag.com",
-            "onclickalgo.com", "highperformanceformat.com", "profitablegatecpm.com",
-            "effectivegatecpm.com", "realsrv.com", "syndication.realsrv.com", "adskeeper.com",
-            "mgid.com", "revcontent.com", "taboola.com", "outbrain.com", "zedo.com",
-            "pubmatic.com", "rubiconproject.com", "criteo.com", "openx.net", "casalemedia.com",
-            "smartadserver.com", "bidswitch.net", "adsrvr.org", "mediavine.com", "adthrive.com",
-            "ezoic.net", "raptive.com", "adroll.com", "moatads.com", "hotjar.com", "fullstory.com"
-        };
+            if (string.IsNullOrEmpty(host)) return false;
+            if (set.Contains(host)) return true;
+            int dot = host.IndexOf('.');
+            while (dot > 0 && dot < host.Length - 1)
+            {
+                string sub = host.Substring(dot + 1);
+                if (set.Contains(sub)) return true;
+                dot = host.IndexOf('.', dot + 1);
+            }
+            return false;
+        }
+
+        public static bool IsSafeAuthOrCoreHost(string host)
+        {
+            if (string.IsNullOrEmpty(host)) return false;
+            string h = host.ToLowerInvariant();
+            return h.EndsWith("youtube.com") || h.EndsWith("youtu.be") || h.EndsWith("googlevideo.com") || h.EndsWith("ytimg.com") ||
+                   h == "accounts.google.com" || h == "appleid.apple.com" || h == "login.microsoftonline.com" ||
+                   h == "login.live.com" || h == "github.com" || h == "discord.com";
+        }
 
         public static bool IsPopunderOrAdRedirect(string url)
         {
@@ -116,15 +213,58 @@ namespace FindBrowser
             Uri u;
             if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
             string h = u.Host.ToLowerInvariant();
-            if (h.EndsWith("youtube.com") || h.EndsWith("youtu.be") || h.EndsWith("googlevideo.com") || h.EndsWith("ytimg.com"))
-                return false;
-            foreach (string bad in PopunderAndRedirectHosts)
-            {
-                if (h == bad || h.EndsWith("." + bad)) return true;
-            }
+            if (IsSafeAuthOrCoreHost(h)) return false;
+            if (MatchesHostSet(PopunderAndRedirectHosts, h)) return true;
             string low = url.ToLowerInvariant();
-            if (low.Contains("popunder") || low.Contains("clicktrack") || low.Contains("/adclick") || low.Contains("adserver"))
+            if (low.Contains("popunder") || low.Contains("clickunder") || low.Contains("clicktrack") ||
+                low.Contains("/adclick") || low.Contains("adserver") ||
+                (low.Contains("zoneid=") && (low.Contains("click") || low.Contains("pop") || low.Contains("redirect"))))
+            {
                 return true;
+            }
+            return false;
+        }
+
+        public static bool IsSuspiciousPopupUrl(string popupUrl, string pageUrl)
+        {
+            if (!Store.Prefs.ShieldEnabled) return false;
+            if (string.IsNullOrWhiteSpace(popupUrl)) return true;
+            string trimmed = popupUrl.Trim();
+            if (trimmed.Equals("about:blank", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (IsPopunderOrAdRedirect(trimmed)) return true;
+
+            Uri popUri;
+            if (!Uri.TryCreate(trimmed, UriKind.Absolute, out popUri)) return false;
+            string popHost = popUri.Host.ToLowerInvariant();
+            if (IsSafeAuthOrCoreHost(popHost)) return false;
+            if (MatchesHostSet(UnwantedDomains, popHost)) return true;
+
+            // Check if popup is cross-domain with suspicious ad/affiliate/tracker subdomain or query
+            string pageHost = "";
+            Uri pageUri;
+            if (!string.IsNullOrEmpty(pageUrl) && Uri.TryCreate(pageUrl, UriKind.Absolute, out pageUri))
+                pageHost = pageUri.Host.ToLowerInvariant();
+
+            string popDom = Store.RegistrableDomain(popHost);
+            string pageDom = Store.RegistrableDomain(pageHost);
+            if (!string.IsNullOrEmpty(pageDom) && !string.Equals(popDom, pageDom, StringComparison.OrdinalIgnoreCase))
+            {
+                for (int i = 0; i < ThirdPartyAdSubdomainPrefixes.Length; i++)
+                {
+                    if (popHost.StartsWith(ThirdPartyAdSubdomainPrefixes[i], StringComparison.Ordinal))
+                        return true;
+                }
+                string low = trimmed.ToLowerInvariant();
+                if (low.Contains("aff_id=") || low.Contains("clickid=") || low.Contains("click_id=") ||
+                    low.Contains("subid=") || low.Contains("offer_id=") || low.Contains("camp_id=") ||
+                    low.Contains("/go.php") || low.Contains("/out.php") || low.Contains("/redir.php"))
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -155,7 +295,6 @@ namespace FindBrowser
             if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out reqUri)) return false;
             string reqHost = reqUri.Host.ToLowerInvariant();
             string reqPathAndQuery = reqUri.PathAndQuery;
-            if (IsPopunderOrAdRedirect(requestUrl)) return true;
 
             string pageHost = "";
             Uri pageUri;
@@ -164,11 +303,17 @@ namespace FindBrowser
 
             if (IsPaused(pageHost)) return false;
 
+            if (IsPopunderOrAdRedirect(requestUrl))
+            {
+                BlockedCountTotal++;
+                return true;
+            }
+
             // Allow YouTube's instream ad_status.js check so playback doesn't stall
             if (reqHost == "static.doubleclick.net" && reqPathAndQuery.StartsWith("/instream/ad_status.js", StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            // YouTube specific ad endpoints (exact host boundary match from oriel lists.ts:86)
+            // YouTube specific ad endpoints
             if (reqHost == "youtube.com" || reqHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase))
             {
                 foreach (var ytPath in YouTubeBlockedPaths)
@@ -196,33 +341,43 @@ namespace FindBrowser
                 return true;
             }
 
-            // Third-party tracker & ad network check
+            // First-party requests are untouched for speed and site compatibility
             string reqDomain = Store.RegistrableDomain(reqHost);
             string pageDomain = Store.RegistrableDomain(pageHost);
-
-            // First-party requests are untouched
             if (!string.IsNullOrEmpty(pageDomain) && string.Equals(reqDomain, pageDomain, StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            if (MatchesUnwantedDomain(reqHost))
+            // O(1) domain suffix lookup
+            if (MatchesHostSet(UnwantedDomains, reqHost))
             {
                 BlockedCountTotal++;
                 return true;
             }
 
-            return false;
-        }
-
-        private static bool MatchesUnwantedDomain(string host)
-        {
-            if (UnwantedDomains.Contains(host)) return true;
-            int dot = host.IndexOf('.');
-            while (dot > 0 && dot < host.Length - 1)
+            // Fast third-party ad/tracker subdomain prefix check (skip safe core/CDN hosts)
+            if (!IsSafeAuthOrCoreHost(reqHost))
             {
-                string sub = host.Substring(dot + 1);
-                if (UnwantedDomains.Contains(sub)) return true;
-                dot = host.IndexOf('.', dot + 1);
+                for (int i = 0; i < ThirdPartyAdSubdomainPrefixes.Length; i++)
+                {
+                    if (reqHost.StartsWith(ThirdPartyAdSubdomainPrefixes[i], StringComparison.Ordinal))
+                    {
+                        BlockedCountTotal++;
+                        return true;
+                    }
+                }
+
+                // Fast third-party URL token check
+                string lowPq = reqPathAndQuery.ToLowerInvariant();
+                for (int i = 0; i < ThirdPartyAdUrlTokens.Length; i++)
+                {
+                    if (lowPq.IndexOf(ThirdPartyAdUrlTokens[i], StringComparison.Ordinal) >= 0)
+                    {
+                        BlockedCountTotal++;
+                        return true;
+                    }
+                }
             }
+
             return false;
         }
 
@@ -245,10 +400,15 @@ namespace FindBrowser
             else if (h.EndsWith("albumoftheyear.org"))
                 selectors.Add(".headerAd, .homePageAdSquare");
 
-            return string.Join(", ", selectors) + " { display: none !important; }";
+            return string.Join(", ", selectors) + " { display: none !important; visibility: hidden !important; pointer-events: none !important; }";
         }
 
-        // Ported from YouTubeAds.swift skipper + Shield cosmetic injector
+        // Fast, lightweight in-page Shield:
+        // 1. YouTube instant ad-skipper
+        // 2. Hardened window.open popup/popunder blocker (blocks unsolicited, blank, and ad popups)
+        // 3. Synthetic off-screen <a target="_blank">.click() popunder blocker
+        // 4. Capture-phase invisible clickjack overlay buster (removes transparent trap layers over buttons)
+        // 5. Lightweight interstitial/ad-modal & scroll-lock cleaner (throttled, zero lag)
         public static string GetStartupScript()
         {
             return @"
@@ -273,8 +433,11 @@ namespace FindBrowser
     };
   }
 
-  // YouTube fast ad skipper from Search's YouTubeAds.swift
-  if (location.hostname.indexOf('youtube.com') >= 0) {
+  var host = (location.hostname || '').toLowerCase();
+  var isCoreApp = /(^|\.)(youtube\.com|youtu\.be|google\.com|github\.com|microsoft\.com|live\.com|office\.com|discord\.com|twitch\.tv|notion\.so|figma\.com|slack\.com)$/.test(host);
+
+  // 1. YouTube fast ad skipper
+  if (host.indexOf('youtube.com') >= 0) {
     var held = new WeakMap();
     function look(event) {
       var video = event.target;
@@ -303,11 +466,158 @@ namespace FindBrowser
       document.addEventListener(type, look, true);
     });
   }
+
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  if (window.__findAntiPopupInstalled) return;
+  window.__findAntiPopupInstalled = true;
+
+  var badUrlRe = /(popads|popcash|propellerads|monetag|onclicka|onclickalgo|exoclick|exosrv|realsrv|juicyads|trafficjunky|trafficstars|adsterra|highperformanceformat|profitablegatecpm|effectivegatecpm|highrevenuegate|hilltopads|clickadu|galaksion|admaven|adcash|revenuehits|richads|evadav|pushground|rollerads|adspyglass|doubleclick|googlesyndication|googleadservices|taboola|outbrain|mgid|revcontent|popunder|clickunder|clicktrack|adclick|adserver|zoneid=|aff_id=|offer_id=)/i;
+  var authUrlRe = /(accounts\.google\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com|oauth|\/login|\/signin|\/auth)/i;
+  var lastTrustedClick = 0;
+
+  // Dummy window stub returned to blocked window.open calls so ad scripts don't retry
+  function makeStubWin() {
+    return { closed: false, close: function(){}, focus: function(){}, blur: function(){}, postMessage: function(){}, location: { href: '', replace: function(){}, assign: function(){} }, document: { write: function(){}, close: function(){} } };
+  }
+
+  // 2. Capture-phase click guard: track real user clicks & vaporize invisible clickjack overlays
+  document.addEventListener('pointerdown', function(e) {
+    if (e.isTrusted) lastTrustedClick = Date.now();
+  }, true);
+
+  document.addEventListener('click', function(e) {
+    if (e.isTrusted) lastTrustedClick = Date.now();
+    if (isCoreApp || !e.isTrusted) return;
+    try {
+      var el = e.target;
+      if (!(el instanceof Element)) return;
+      var cur = el;
+      for (var depth = 0; depth < 4 && cur && cur !== document.body && cur !== document.documentElement; depth++, cur = cur.parentElement) {
+        var cs = getComputedStyle(cur);
+        var pos = cs.position;
+        var op = parseFloat(cs.opacity || '1');
+        var zi = parseInt(cs.zIndex || '0', 10) || 0;
+        var rect = cur.getBoundingClientRect();
+        var coversLarge = rect.width >= window.innerWidth * 0.45 && rect.height >= window.innerHeight * 0.35;
+        var isTransparentTrap = (pos === 'fixed' || pos === 'absolute') && (op <= 0.08 || (cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage === 'none' && (cur.textContent || '').trim().length === 0 && !cur.querySelector('video,canvas,img,input,button')));
+        var isAnchorTrap = cur.tagName === 'A' && cur.target === '_blank' && (op <= 0.1 || (coversLarge && (cur.textContent || '').trim().length === 0));
+        if (isAnchorTrap || (isTransparentTrap && (coversLarge || zi >= 9999))) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          cur.remove();
+          return;
+        }
+        // Also block direct click on known ad/redirect links
+        if (cur.tagName === 'A' && cur.href && badUrlRe.test(cur.href)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+      }
+    } catch (err) {}
+  }, true);
+
+  // 3. Hardened window.open blocker
+  try {
+    var origOpen = window.open;
+    window.open = function(url, name, specs) {
+      try {
+        var s = url ? String(url).trim() : '';
+        if (authUrlRe.test(s)) return origOpen.apply(window, arguments);
+        // Block unsolicited popups, blank popunder shells, and ad/redirect URLs
+        if (!s || s === 'about:blank' || s.indexOf('javascript:') === 0) return makeStubWin();
+        if (badUrlRe.test(s)) return makeStubWin();
+        if (Date.now() - lastTrustedClick > 1200) return makeStubWin();
+        // On non-core sites, block cross-origin window.open with popup feature specs (classic popunder)
+        if (!isCoreApp && specs && /width=|height=|left=|top=/i.test(String(specs))) {
+          try {
+            var u = new URL(s, location.href);
+            if (u.hostname !== location.hostname) return makeStubWin();
+          } catch (e2) {}
+        }
+      } catch (e) {}
+      return origOpen.apply(window, arguments);
+    };
+  } catch (e) {}
+
+  // 4. Block synthetic off-screen <a target='_blank'>.click() popunders
+  try {
+    var origAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function() {
+      try {
+        var href = this.href || '';
+        if (badUrlRe.test(href)) return;
+        // Allow genuine downloads (download attr, blob:, data:) and same-origin clicks
+        var isDownload = this.hasAttribute('download') || href.indexOf('blob:') === 0 || href.indexOf('data:') === 0;
+        if (!isCoreApp && !isDownload && this.target === '_blank') {
+          var disconnected = !this.isConnected;
+          var u = href ? new URL(href, location.href) : null;
+          var crossOrigin = u && u.hostname !== location.hostname;
+          if (crossOrigin && (disconnected || Date.now() - lastTrustedClick > 1000)) {
+            return;
+          }
+        }
+      } catch (e) {}
+      return origAnchorClick.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  // 5. Lightweight throttled interstitial / unclosable ad-overlay & scroll-lock cleaner
+  if (!isCoreApp) {
+    var cleanScheduled = false;
+    function cleanOverlays() {
+      cleanScheduled = false;
+      try {
+        // Remove <meta http-equiv='refresh'> tags pointing to cross-domain ad/redirect URLs
+        var metas = document.querySelectorAll('meta[http-equiv=""refresh"" i]');
+        for (var m = 0; m < metas.length; m++) {
+          var content = metas[m].getAttribute('content') || '';
+          if (badUrlRe.test(content)) metas[m].remove();
+        }
+        // Remove full-screen fixed ad/interstitial overlays with huge z-index and unlock scroll
+        var removedAny = false;
+        var fixedEls = document.querySelectorAll('div[style*=""fixed""], section[style*=""fixed""], aside[style*=""fixed""], iframe[style*=""fixed""], [class*=""interstitial"" i], [id*=""interstitial"" i], [class*=""popunder"" i], [class*=""ad-overlay"" i], [class*=""adblock"" i]');
+        for (var i = 0; i < fixedEls.length; i++) {
+          var el = fixedEls[i];
+          var cs = getComputedStyle(el);
+          if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+          var zi = parseInt(cs.zIndex || '0', 10) || 0;
+          var r = el.getBoundingClientRect();
+          var isHuge = r.width >= window.innerWidth * 0.7 && r.height >= window.innerHeight * 0.6;
+          var clsId = ((el.className || '') + ' ' + (el.id || '')).toLowerCase();
+          var looksAdModal = /(interstitial|popunder|ad-overlay|adblock|ad-modal|overlay-ad|fc-ab-root)/.test(clsId) ||
+            (el.tagName === 'IFRAME' && isHuge && badUrlRe.test(el.src || '')) ||
+            (isHuge && zi >= 99999 && /disable.*ad.?block|turn off.*ad.?block|skip ad|advertisement/i.test((el.textContent || '').slice(0, 300)));
+          if (looksAdModal) {
+            el.remove();
+            removedAny = true;
+          }
+        }
+        if (removedAny) {
+          if (document.documentElement) document.documentElement.style.setProperty('overflow', 'auto', 'important');
+          if (document.body) document.body.style.setProperty('overflow', 'auto', 'important');
+        }
+      } catch (e) {}
+    }
+    function scheduleClean() {
+      if (cleanScheduled) return;
+      cleanScheduled = true;
+      setTimeout(cleanOverlays, 250);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scheduleClean, { once: true });
+    } else {
+      scheduleClean();
+    }
+    try {
+      var mo = new MutationObserver(scheduleClean);
+      mo.observe(document.documentElement || document, { childList: true, subtree: true });
+    } catch (e) {}
+  }
 })();";
         }
 
         // Brave-style per-session deterministic anti-fingerprinting ("Farbling")
-        // Randomizes Canvas, WebGL GPU strings, AudioContext, Hardware/Battery hints, and blocks tracker beacons.
         public static string GetAntiFingerprintingScript(int seed)
         {
             return @"
@@ -317,7 +627,6 @@ namespace FindBrowser
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
     window.__searchFarbleInstalled = true;
 
-    // Deterministic per-session + per-origin hash so a site sees consistent values within a session
     var baseSeed = " + seed + @";
     var host = (location.hostname || '');
     var h = baseSeed;
@@ -329,7 +638,6 @@ namespace FindBrowser
       return x - Math.floor(x);
     }
 
-    // 1. Non-destructive Canvas 2D getImageData readback farbling (never mutates the live canvas)
     var origGetImageData = CanvasRenderingContext2D.prototype.getImageData;
     CanvasRenderingContext2D.prototype.getImageData = function(sx, sy, sw, sh) {
       var img = origGetImageData.apply(this, arguments);
@@ -346,7 +654,6 @@ namespace FindBrowser
       return img;
     };
 
-    // 2. AudioContext fingerprinting farbling (imperceptible 1e-7 deterministic jitter)
     if (window.AudioBuffer && AudioBuffer.prototype.getChannelData) {
       var origGetChannelData = AudioBuffer.prototype.getChannelData;
       AudioBuffer.prototype.getChannelData = function() {
@@ -364,7 +671,6 @@ namespace FindBrowser
       };
     }
 
-    // 3. Normalize hardware hints & return generic Battery status (avoids anti-bot rejection tells)
     try {
       var hc = (nextNoise(1) > 0.5) ? 8 : 4;
       Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: function() { return hc; }, configurable: true });
@@ -380,7 +686,6 @@ namespace FindBrowser
       }
     } catch (e) {}
 
-    // 5. Block sendBeacon calls to obvious third-party tracker paths
     if (navigator.sendBeacon) {
       var origBeacon = navigator.sendBeacon.bind(navigator);
       navigator.sendBeacon = function(url, data) {
