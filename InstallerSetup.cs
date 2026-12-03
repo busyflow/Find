@@ -10,8 +10,8 @@ using System.Windows;
 [assembly: AssemblyCompany("busyflow (Community Port)")]
 [assembly: AssemblyProduct("Find for Windows")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Office Commun / busyflow (MIT License)")]
-[assembly: AssemblyVersion("0.0.53.0")]
-[assembly: AssemblyFileVersion("0.0.53.0")]
+[assembly: AssemblyVersion("0.0.54.0")]
+[assembly: AssemblyFileVersion("0.0.54.0")]
 
 namespace FindSetup
 {
@@ -48,7 +48,7 @@ namespace FindSetup
             });
             root.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = "Native Windows x64 + WebView2 browser (v0.0053)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
+                Text = "Native Windows x64 + WebView2 browser (v0.0054)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
                 FontSize = 12.5,
                 Foreground = System.Windows.Media.Brushes.DimGray,
                 Margin = new Thickness(0, 0, 0, 16)
