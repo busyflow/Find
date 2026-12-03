@@ -10,8 +10,8 @@ using System.Windows;
 [assembly: AssemblyCompany("busyflow (Community Port)")]
 [assembly: AssemblyProduct("Find for Windows")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Office Commun / busyflow (MIT License)")]
-[assembly: AssemblyVersion("0.0.57.0")]
-[assembly: AssemblyFileVersion("0.0.57.0")]
+[assembly: AssemblyVersion("0.0.58.0")]
+[assembly: AssemblyFileVersion("0.0.58.0")]
 
 namespace FindSetup
 {
@@ -48,7 +48,7 @@ namespace FindSetup
             });
             root.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = "Native Windows x64 + WebView2 browser (v0.0057)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
+                Text = "Native Windows x64 + WebView2 browser (v0.0058)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
                 FontSize = 12.5,
                 Foreground = System.Windows.Media.Brushes.DimGray,
                 Margin = new Thickness(0, 0, 0, 16)
@@ -107,6 +107,11 @@ namespace FindSetup
             {
                 try { proc.Kill(); proc.WaitForExit(2000); } catch { }
             }
+            // Also stop legacy Search.exe if upgrading from Search -> Find
+            foreach (var proc in Process.GetProcessesByName("Search"))
+            {
+                try { proc.Kill(); proc.WaitForExit(2000); } catch { }
+            }
 
             Directory.CreateDirectory(installDir);
 
@@ -151,9 +156,15 @@ namespace FindSetup
             if (regProc != null) regProc.WaitForExit(4000);
 
             if (desktopShortcut)
+            {
                 CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Find.lnk"), installedExe, installDir, installedIco);
+                try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Search.lnk")); } catch { }
+            }
             if (startShortcut)
+            {
                 CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Find.lnk"), installedExe, installDir, installedIco);
+                try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Search.lnk")); } catch { }
+            }
 
             if (launchAfter)
             {
