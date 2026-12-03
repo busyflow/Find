@@ -149,6 +149,7 @@ namespace FindBrowser
         [DataMember] public bool ShowBackBtn { get; set; }
         [DataMember] public bool ShowForwardBtn { get; set; }
         [DataMember] public bool ShowReloadBtn { get; set; }
+        [DataMember] public bool ShowHomeBtn { get; set; }
         [DataMember] public bool ShowExtBtn { get; set; }
         [DataMember] public bool ShowBookmarksBtn { get; set; }
         [DataMember] public bool ShowProfileBtn { get; set; }
@@ -256,6 +257,7 @@ namespace FindBrowser
             ShowBackBtn = true;
             ShowForwardBtn = true;
             ShowReloadBtn = true;
+            ShowHomeBtn = true;
             ShowExtBtn = true;
             ShowBookmarksBtn = true;
             ShowProfileBtn = true;
@@ -322,6 +324,7 @@ namespace FindBrowser
                     ShowBackBtn = true;
                     ShowForwardBtn = true;
                     ShowReloadBtn = true;
+            ShowHomeBtn = true;
                     ShowExtBtn = true;
                     ShowProfileBtn = true;
                 }
@@ -358,6 +361,11 @@ namespace FindBrowser
             {
                 AddressBarCommands = true;
                 PrefsMigrationVersion = 7;
+            }
+            if (PrefsMigrationVersion < 8)
+            {
+                ShowHomeBtn = true;
+                PrefsMigrationVersion = 8;
             }
             if (string.IsNullOrEmpty(WindowButtonsStyle)) WindowButtonsStyle = "TrafficLights";
             if (string.IsNullOrEmpty(TopBarClearance)) TopBarClearance = "Notch";

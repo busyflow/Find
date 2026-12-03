@@ -4,7 +4,7 @@ $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $wpf = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF"
 
 Write-Host "1. Building Find.exe (Native x64 + WebView2 + embedded icon)..."
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:"$dir\find.ico" /out:"$dir\Find.exe" `
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:"$dir\find.ico" /resource:"$dir\find_wordmark.png,find_wordmark.png" /out:"$dir\Find.exe" `
     /r:"$wpf\PresentationFramework.dll" `
     /r:"$wpf\PresentationCore.dll" `
     /r:"$wpf\WindowsBase.dll" `

@@ -1126,9 +1126,9 @@ namespace FindBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-tile'><svg viewBox='0 0 16 16'><path d='M3 8h10M3 8l3-3M3 8l3 3'/></svg></div>
-              <div class='sr-words'><div class='sr-title'>Back, forward and reload " + Info("Choose visible navigation buttons") + @"</div><div class='sr-detail'>Untick any you reach with the keys: the tabs get the room</div></div>
+              <div class='sr-words'><div class='sr-title'>Back, forward, reload and home " + Info("Choose visible navigation buttons") + @"</div><div class='sr-detail'>Untick any you reach with the keys: the tabs get the room</div></div>
             </div>
-            <div class='sr-wide'><div class='st-chks'>" + Chk("ShowBackBtn", "Back", p.ShowBackBtn) + Chk("ShowForwardBtn", "Forward", p.ShowForwardBtn) + Chk("ShowReloadBtn", "Reload", p.ShowReloadBtn) + @"</div></div>
+            <div class='sr-wide'><div class='st-chks'>" + Chk("ShowBackBtn", "Back", p.ShowBackBtn) + Chk("ShowForwardBtn", "Forward", p.ShowForwardBtn) + Chk("ShowReloadBtn", "Reload", p.ShowReloadBtn) + Chk("ShowHomeBtn", "Home", p.ShowHomeBtn) + @"</div></div>
           </div>
           <div class='st-rule'></div>
           <div class='sr'>
@@ -2096,7 +2096,7 @@ namespace FindBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Find for Windows — v0.0054</div>
+                <div class='sr-title'>Find for Windows — v0.0055</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 browser with Oriel UI design tokens. Lightweight native executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>

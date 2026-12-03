@@ -275,6 +275,12 @@ namespace FindBrowser
         private Border _backBtn;
         private Border _forwardBtn;
         private Border _reloadBtn;
+        private Border _homeBtn;
+        private Image _blankWordmarkImage;
+        private byte[] _wordmarkOrigPixels;
+        private int _wordmarkW;
+        private int _wordmarkH;
+        private int _wordmarkStride;
         private Border _topExtDoor;
         private Border _topDlDoor;
         private Border _bmDoor;
@@ -529,6 +535,14 @@ namespace FindBrowser
                     else _activeTab.WebView.CoreWebView2.Reload();
                 }
             });
+            _homeBtn = CreateVectorIconButton(VectorIcons.HomePath, "Home (Alt+Home)", () =>
+            {
+                if (_activeTab != null)
+                {
+                    _activeTab.Navigate("about:blank");
+                    RefreshNativeBlankStageVisuals(true);
+                }
+            });
             _topExtDoor = CreateVectorIconButton(VectorIcons.ExtensionPath, "Extensions", () => ShowExtensionsDrawer());
             _topDlDoor = CreateVectorIconButton(VectorIcons.DownloadsPath, "Downloads (Ctrl+J)", () => ShowDownloadsDrawer());
             helmStack.Children.Add(_trafficLightsPanel);
@@ -536,6 +550,7 @@ namespace FindBrowser
             helmStack.Children.Add(_backBtn);
             helmStack.Children.Add(_forwardBtn);
             helmStack.Children.Add(_reloadBtn);
+            helmStack.Children.Add(_homeBtn);
             helmStack.Children.Add(_topExtDoor);
             helmStack.Children.Add(_topDlDoor);
             topBarGrid.Children.Add(helmStack);
@@ -2781,18 +2796,30 @@ namespace FindBrowser
                 MaxWidth = 560
             };
 
+            _blankWordmarkImage = new Image
+            {
+                Height = 68,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 10),
+                IsHitTestVisible = false,
+                Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Opacity = 0.22, Color = Colors.Black }
+            };
+            RenderOptions.SetBitmapScalingMode(_blankWordmarkImage, BitmapScalingMode.HighQuality);
+            centerStack.Children.Add(_blankWordmarkImage);
+
             _blankGreetingText = new TextBlock
             {
                 Text = PickBlankGreeting(),
                 FontFamily = new FontFamily("Palatino Linotype, Book Antiqua, Georgia, Serif"),
                 FontStyle = FontStyles.Italic,
-                FontSize = 34,
+                FontSize = 18,
                 Foreground = Palette.Ink,
-                Opacity = 0.62,
+                Opacity = 0.52,
                 TextWrapping = TextWrapping.Wrap,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 22),
+                Margin = new Thickness(0, 0, 0, 16),
                 IsHitTestVisible = false
             };
             centerStack.Children.Add(_blankGreetingText);
@@ -2921,23 +2948,34 @@ namespace FindBrowser
             _blankBgBorder.Background = Palette.Ground;
 
             bool isThemed = false;
+            Color wordmarkTintA = Colors.White;
+            Color wordmarkTintB = Colors.White;
+            bool hasWordmarkTint = false;
             if (ht == "solid")
             {
                 string hex = ExtractJsonValue(tuning, "solid");
                 Color c = ParseHexColor(hex, Palette.Ground.Color);
                 _blankBgBorder.Background = new SolidColorBrush(BlendColor(Palette.Ground.Color, c, intensity));
+                wordmarkTintA = c;
+                wordmarkTintB = c;
+                hasWordmarkTint = true;
                 isThemed = true;
             }
             else if (ht == "gradient")
             {
                 string hexA = ExtractJsonValue(tuning, "gradientA");
                 string hexB = ExtractJsonValue(tuning, "gradientB");
-                Color ca = BlendColor(Palette.Ground.Color, ParseHexColor(hexA, Palette.Ground.Color), intensity);
-                Color cb = BlendColor(Palette.Ground.Color, ParseHexColor(hexB, Palette.Frame.Color), intensity);
+                Color rawA = ParseHexColor(hexA, Palette.Ground.Color);
+                Color rawB = ParseHexColor(hexB, Palette.Frame.Color);
+                Color ca = BlendColor(Palette.Ground.Color, rawA, intensity);
+                Color cb = BlendColor(Palette.Ground.Color, rawB, intensity);
                 double angle = 150.0;
                 var am = Regex.Match(tuning, "\"angle\"\\s*:\\s*([0-9\\.]+)");
                 if (am.Success) double.TryParse(am.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out angle);
                 _blankBgBorder.Background = new LinearGradientBrush(ca, cb, angle);
+                wordmarkTintA = rawA;
+                wordmarkTintB = rawB;
+                hasWordmarkTint = true;
                 isThemed = true;
             }
             else if (ht == "custom")
@@ -2963,6 +3001,19 @@ namespace FindBrowser
                     catch { }
                 }
             }
+
+            if (!hasWordmarkTint)
+            {
+                Color fc = Palette.Frame.Color;
+                int sat = Math.Max(fc.R, Math.Max(fc.G, fc.B)) - Math.Min(fc.R, Math.Min(fc.G, fc.B));
+                if (sat > 12)
+                {
+                    wordmarkTintA = fc;
+                    wordmarkTintB = fc;
+                    hasWordmarkTint = true;
+                }
+            }
+            UpdateBlankWordmarkTint(wordmarkTintA, wordmarkTintB, hasWordmarkTint);
 
             _blankFieldCard.Background = Palette.Ground;
             _blankFieldCard.BorderBrush = Palette.Hairline;
@@ -4274,7 +4325,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0054";
+            const string currentVersion = "0.0055";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5265,11 +5316,101 @@ namespace FindBrowser
             }
         }
 
+        private void EnsureWordmarkPixelsLoaded()
+        {
+            if (_wordmarkOrigPixels != null) return;
+            try
+            {
+                using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("find_wordmark.png"))
+                {
+                    if (stream == null) return;
+                    var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                    if (decoder.Frames.Count == 0) return;
+                    var fmt = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+                    _wordmarkW = fmt.PixelWidth;
+                    _wordmarkH = fmt.PixelHeight;
+                    _wordmarkStride = _wordmarkW * 4;
+                    _wordmarkOrigPixels = new byte[_wordmarkStride * _wordmarkH];
+                    fmt.CopyPixels(_wordmarkOrigPixels, _wordmarkStride, 0);
+                }
+            }
+            catch { }
+        }
+
+        private static Color LiftTintForPlushFur(Color c)
+        {
+            int maxC = Math.Max(c.R, Math.Max(c.G, c.B));
+            double lift = maxC > 10 ? (220.0 / maxC) : 1.0;
+            if (lift < 1.0) lift = 1.0;
+            if (lift > 3.2) lift = 3.2;
+            byte lr = (byte)Math.Min(255, (int)Math.Round(c.R * lift));
+            byte lg = (byte)Math.Min(255, (int)Math.Round(c.G * lift));
+            byte lb = (byte)Math.Min(255, (int)Math.Round(c.B * lift));
+            return Color.FromRgb(
+                (byte)(lr * 0.42 + 255 * 0.58),
+                (byte)(lg * 0.42 + 255 * 0.58),
+                (byte)(lb * 0.42 + 255 * 0.58));
+        }
+
+        private void UpdateBlankWordmarkTint(Color colorA, Color colorB, bool hasThemeColor)
+        {
+            if (_blankWordmarkImage == null) return;
+            EnsureWordmarkPixelsLoaded();
+            if (_wordmarkOrigPixels == null || _wordmarkW <= 0 || _wordmarkH <= 0) return;
+
+            try
+            {
+                byte[] dst = new byte[_wordmarkOrigPixels.Length];
+                Color tA = hasThemeColor ? LiftTintForPlushFur(colorA) : Colors.White;
+                Color tB = hasThemeColor ? LiftTintForPlushFur(colorB) : Colors.White;
+
+                for (int y = 0; y < _wordmarkH; y++)
+                {
+                    int rowOff = y * _wordmarkStride;
+                    for (int x = 0; x < _wordmarkW; x++)
+                    {
+                        int o = rowOff + x * 4;
+                        byte a = _wordmarkOrigPixels[o + 3];
+                        if (a == 0)
+                        {
+                            dst[o] = 0; dst[o + 1] = 0; dst[o + 2] = 0; dst[o + 3] = 0;
+                            continue;
+                        }
+                        byte b = _wordmarkOrigPixels[o];
+                        byte g = _wordmarkOrigPixels[o + 1];
+                        byte r = _wordmarkOrigPixels[o + 2];
+                        int lum = (r * 299 + g * 587 + b * 114) / 1000;
+                        if (!hasThemeColor || lum <= 72)
+                        {
+                            dst[o] = b; dst[o + 1] = g; dst[o + 2] = r; dst[o + 3] = a;
+                        }
+                        else
+                        {
+                            double u = _wordmarkW > 1 ? ((double)x / (_wordmarkW - 1)) : 0.0;
+                            double tr = (tA.R + (tB.R - tA.R) * u) / 255.0;
+                            double tg = (tA.G + (tB.G - tA.G) * u) / 255.0;
+                            double tb = (tA.B + (tB.B - tA.B) * u) / 255.0;
+                            dst[o] = (byte)Math.Min(255, (int)Math.Round(b * tb));
+                            dst[o + 1] = (byte)Math.Min(255, (int)Math.Round(g * tg));
+                            dst[o + 2] = (byte)Math.Min(255, (int)Math.Round(r * tr));
+                            dst[o + 3] = a;
+                        }
+                    }
+                }
+
+                var wb = new WriteableBitmap(_wordmarkW, _wordmarkH, 96, 96, PixelFormats.Bgra32, null);
+                wb.WritePixels(new Int32Rect(0, 0, _wordmarkW, _wordmarkH), dst, _wordmarkStride, 0);
+                wb.Freeze();
+                _blankWordmarkImage.Source = wb;
+            }
+            catch { }
+        }
+
         private void RefreshChromeIconBrushes()
         {
             Border[] iconBtns = new[]
             {
-                _sidebarFoldBtn, _backBtn, _forwardBtn, _reloadBtn,
+                _sidebarFoldBtn, _backBtn, _forwardBtn, _reloadBtn, _homeBtn,
                 _topExtDoor, _topDlDoor, _bmDoor,
                 _extFooterBtn, _bmFooterBtn, _dlFooterBtn, _settingsFooterBtn,
                 _minBtn, _maxBtn, _closeBtn
@@ -5876,6 +6017,7 @@ namespace FindBrowser
             if (_backBtn != null) _backBtn.Visibility = Store.Prefs.ShowBackBtn ? Visibility.Visible : Visibility.Collapsed;
             if (_forwardBtn != null) _forwardBtn.Visibility = Store.Prefs.ShowForwardBtn ? Visibility.Visible : Visibility.Collapsed;
             if (_reloadBtn != null) _reloadBtn.Visibility = Store.Prefs.ShowReloadBtn ? Visibility.Visible : Visibility.Collapsed;
+            if (_homeBtn != null) _homeBtn.Visibility = Store.Prefs.ShowHomeBtn ? Visibility.Visible : Visibility.Collapsed;
             if (_settingsFooterBtn != null) _settingsFooterBtn.Child = VectorIcons.Draw(VectorIcons.SlidersPath, Palette.FrameMuted, 11.5, 1.45);
             ApplyCaptionButtonStyle();
             UpdateFooterButtons();
