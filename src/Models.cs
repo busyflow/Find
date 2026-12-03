@@ -74,6 +74,7 @@ namespace FindBrowser
         [DataMember] public string ColorKey { get; set; }
         [DataMember] public string ColorStrength { get; set; }
         [DataMember] public string DownloadsFolder { get; set; }
+        [DataMember] public bool IsPrivate { get; set; }
     }
 
     [DataContract]
@@ -130,6 +131,7 @@ namespace FindBrowser
         [DataMember] public bool SyncEnabled { get; set; }
         [DataMember] public bool ConfirmBeforeQuitting { get; set; }
         [DataMember] public string DownloadsFolder { get; set; }
+        [DataMember] public bool IsPrivate { get; set; }
         [DataMember] public bool AskWhereToSave { get; set; }
         [DataMember] public bool AlwaysShowDownloadsButton { get; set; }
         [DataMember] public string OpenDownloadsIn { get; set; }
@@ -456,7 +458,7 @@ namespace FindBrowser
         }
 
         public static void SavePrefs() { SaveJson("prefs.json", Prefs); }
-        public static void SaveSpaces() { SaveJson("spaces.json", Spaces); }
+        public static void SaveSpaces() { SaveJson("spaces.json", Spaces != null ? Spaces.Where(s => !s.IsPrivate).ToList() : new List<SpaceItem>()); }
         public static void SaveGroups() { SaveJson("groups.json", TabGroups); }
         public static void SaveSession(List<SavedTabState> tabs) { SessionTabs = tabs; SaveJson("session.json", SessionTabs); }
         public static void SaveBookmarks() { SaveJson("bookmarks.json", Bookmarks); }

@@ -63,6 +63,7 @@ namespace FindBrowser
             public string Name { get; set; }
             public string Icon { get; set; }
             public string ColorHex { get; set; }
+            public string SpaceId { get; set; }
             public bool Pinned { get; set; }
             public bool Expanded { get; set; }
             public List<SidebarFolderLink> Links { get; set; }
@@ -4325,7 +4326,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Search-Browser";
-            const string currentVersion = "0.0055";
+            const string currentVersion = "0.0056";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -4418,8 +4419,41 @@ namespace FindBrowser
             }
         }
 
+        private bool IsActiveSpacePrivate()
+        {
+            if (Store.Prefs == null || Store.Spaces == null) return false;
+            var sp = Store.Spaces.FirstOrDefault(s => s.Id == Store.Prefs.ActiveSpaceId);
+            return sp != null && sp.IsPrivate;
+        }
+
+        private void OpenOrCreatePrivateWorkspace()
+        {
+            var priv = Store.Spaces.FirstOrDefault(s => s.IsPrivate);
+            if (priv == null)
+            {
+                priv = new SpaceItem
+                {
+                    Id = "private-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+                    Name = "Private",
+                    AccentHex = "#1E162B",
+                    IconName = "shield",
+                    ColorKey = "plum",
+                    IsPrivate = true
+                };
+                Store.Spaces.Add(priv);
+            }
+            Store.Prefs.ActiveSpaceId = priv.Id;
+            RefreshSpaceHeader();
+            RefreshSidebarFolders();
+            ShowSpaceToast("Private");
+            if (_isSplitView) ExitSplitView(null);
+            CreateAndSelectTab("about:blank", true, true);
+            RefreshTabRows();
+        }
+
         public async void CreateAndSelectTab(string url, bool openOmniboxIfBlank, bool isPrivate = false, string groupId = null, BrowserTab opener = null, bool background = false)
         {
+            if (!isPrivate && IsActiveSpacePrivate()) isPrivate = true;
             string resolved = (string.IsNullOrWhiteSpace(url) || url == "about:blank" || url.StartsWith("find://", StringComparison.OrdinalIgnoreCase))
                 ? (string.IsNullOrWhiteSpace(url) ? "about:blank" : url)
                 : (Address.TryParseUrl(url) ?? Address.SearchUrl(url));
@@ -4950,8 +4984,9 @@ namespace FindBrowser
                 : (idx + 1) % Store.Spaces.Count;
 
             Store.Prefs.ActiveSpaceId = Store.Spaces[nextIdx].Id;
-            Store.SavePrefs();
+            if (!Store.Spaces[nextIdx].IsPrivate) Store.SavePrefs();
             RefreshSpaceHeader();
+            RefreshSidebarFolders();
             ShowSpaceToast(Store.Spaces[nextIdx].Name);
 
             if (_isSplitView) ExitSplitView(null);
@@ -5472,7 +5507,11 @@ namespace FindBrowser
             if (_foldersDivider != null) _foldersDivider.Visibility = Visibility.Visible;
             if (!show) return;
 
-            var ordered = _sidebarFolders.OrderByDescending(f => f.Pinned).ToList();
+            string activeSpace = Store.Prefs != null && !string.IsNullOrEmpty(Store.Prefs.ActiveSpaceId) ? Store.Prefs.ActiveSpaceId : "default";
+            var ordered = _sidebarFolders
+                .Where(f => string.Equals(string.IsNullOrEmpty(f.SpaceId) ? "default" : f.SpaceId, activeSpace, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(f => f.Pinned)
+                .ToList();
             foreach (var folder in ordered)
             {
                 var cap = folder;
@@ -5645,13 +5684,15 @@ namespace FindBrowser
                 e.Handled = true;
                 string[] palette = new[] { "#6E56CF", "#2A8F82", "#C2832D", "#3B82F6", "#D6456B" };
                 string[] icons = new[] { "design", "plane", "book", "code", "star" };
-                int idx = _sidebarFolders.Count;
+                string curSpace = Store.Prefs != null && !string.IsNullOrEmpty(Store.Prefs.ActiveSpaceId) ? Store.Prefs.ActiveSpaceId : "default";
+                int idx = _sidebarFolders.Count(f => string.Equals(string.IsNullOrEmpty(f.SpaceId) ? "default" : f.SpaceId, curSpace, StringComparison.OrdinalIgnoreCase));
                 _sidebarFolders.Add(new SidebarFolder
                 {
                     Id = Guid.NewGuid().ToString("N"),
                     Name = "Folder " + (idx + 1),
                     Icon = icons[idx % icons.Length],
                     ColorHex = palette[idx % palette.Length],
+                    SpaceId = curSpace,
                     Pinned = false,
                     Expanded = true,
                     Links = new List<SidebarFolderLink>()
@@ -8964,7 +9005,7 @@ namespace FindBrowser
                         ReopenClosedTab();
                         return true;
                     case "n":
-                        CreateAndSelectTab("about:blank", true, true);
+                        OpenOrCreatePrivateWorkspace();
                         return true;
                     case "w":
                         Close();

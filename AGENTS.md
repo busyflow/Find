@@ -23,7 +23,7 @@ Public repo: `https://github.com/busyflow/Search-Browser`
 - `InstallerSetup.cs` & `build.ps1` — Builds `Find.exe`, `Find-Portable.zip`, and `Find-Setup.exe`.
 
 ## Version Bump, Test & Release Workflow
-Whenever shipping a change (current version: `0.0055`):
+Whenever shipping a change (current version: `0.0056`):
 1. **Bump version** in all 3 files:
    - `src/MainWindow.cs` (`const string currentVersion = "0.00XX";`)
    - `src/InternalPagesHtml.cs` (`Find for Windows — v0.00XX`)
