@@ -30,6 +30,15 @@ namespace FindBrowser
         public static SolidColorBrush FramePinLive { get; private set; }
         public static SolidColorBrush FrameMuted { get; private set; }
         public static SolidColorBrush FrameFaint { get; private set; }
+        public static SolidColorBrush FolderCardBg { get; private set; }
+        public static SolidColorBrush FolderCardBorder { get; private set; }
+        public static SolidColorBrush FolderCardActiveRow { get; private set; }
+        public static SolidColorBrush PinTileBg { get; private set; }
+        public static SolidColorBrush PinTileBorder { get; private set; }
+        public static SolidColorBrush SearchPillBg { get; private set; }
+        public static SolidColorBrush SearchPillBorder { get; private set; }
+        public static SolidColorBrush UpdateDot { get; private set; }
+        public static SolidColorBrush UnreadDot { get; private set; }
 
         // Ink alpha & UI surface tokens (tokens.css:34-46, menus.css:5-25, app.css:94-109)
         public static SolidColorBrush InkHoverText { get; private set; }
@@ -66,6 +75,8 @@ namespace FindBrowser
                 IsDark = IsWindowsInDarkMode();
 
             UnreadRed = Freeze(Color.FromRgb(237, 61, 54)); // #ED3D36
+            UpdateDot = Freeze(Color.FromRgb(245, 185, 66)); // #F5B942 warm amber indicator
+            UnreadDot = Freeze(Color.FromArgb(210, 237, 237, 237));
             TrafficClose = Freeze(Color.FromRgb(255, 95, 87));      // #FF5F57
             TrafficMin = Freeze(Color.FromRgb(254, 188, 46));       // #FEBC2E
             TrafficMax = Freeze(Color.FromRgb(40, 200, 64));        // #28C840
@@ -97,8 +108,16 @@ namespace FindBrowser
                 FrameHover = Freeze(Color.FromArgb(15, 255, 255, 255));   // .0595
                 FrameTile = Freeze(Color.FromArgb(11, 255, 255, 255));    // .0432
                 FramePinLive = Freeze(Color.FromArgb(32, 255, 255, 255)); // .1243
-                FrameMuted = Freeze(Color.FromArgb(139, 255, 255, 255));  // .5459
-                FrameFaint = Freeze(Color.FromArgb(68, 255, 255, 255));   // .2649
+                FrameMuted = Freeze(Color.FromArgb(148, 255, 255, 255));  // .58 crisp readable secondary
+                FrameFaint = Freeze(Color.FromArgb(74, 255, 255, 255));   // .29
+                FolderCardBg = Freeze(Color.FromArgb(12, 255, 255, 255)); // .047 subtle glass folder card
+                FolderCardBorder = Freeze(Color.FromArgb(22, 255, 255, 255)); // .086 hairline card edge
+                FolderCardActiveRow = Freeze(Color.FromArgb(28, 255, 255, 255)); // .11 elevated active row
+                PinTileBg = Freeze(Color.FromArgb(14, 255, 255, 255));    // .055 translucent app tile
+                PinTileBorder = Freeze(Color.FromArgb(18, 255, 255, 255)); // .07 soft tile edge
+                SearchPillBg = Freeze(Color.FromArgb(16, 255, 255, 255)); // .063 subtle search pill
+                SearchPillBorder = Freeze(Color.FromArgb(22, 255, 255, 255)); // .086 pill hairline
+                UnreadDot = Freeze(Color.FromArgb(205, 255, 255, 255));
 
                 InkHoverText = Freeze(Color.FromArgb(179, 237, 237, 237));    // .70
                 InkMarkBg = Freeze(Color.FromArgb(15, 237, 237, 237));        // .06
@@ -137,6 +156,14 @@ namespace FindBrowser
                 FramePinLive = Freeze(Color.FromArgb(40, 20, 24, 31)); // .157 active pinned tile
                 FrameMuted = Freeze(Color.FromArgb(196, 20, 24, 31));  // .77 crisp chrome icons & labels
                 FrameFaint = Freeze(Color.FromArgb(166, 20, 24, 31));  // .65 clearly readable sleeping tabs
+                FolderCardBg = Freeze(Color.FromArgb(118, 255, 255, 255)); // luminous frosted folder card
+                FolderCardBorder = Freeze(Color.FromArgb(28, 20, 24, 31)); // .11 crisp hairline
+                FolderCardActiveRow = Freeze(Color.FromArgb(215, 255, 255, 255)); // elevated active row
+                PinTileBg = Freeze(Color.FromArgb(138, 255, 255, 255));    // crisp light app tile
+                PinTileBorder = Freeze(Color.FromArgb(26, 20, 24, 31));    // .10 subtle tile edge
+                SearchPillBg = Freeze(Color.FromArgb(158, 255, 255, 255)); // crisp search pill
+                SearchPillBorder = Freeze(Color.FromArgb(30, 20, 24, 31)); // .12 hairline
+                UnreadDot = Freeze(Color.FromArgb(180, 20, 24, 31));
 
                 InkHoverText = Freeze(Color.FromArgb(212, 20, 24, 31));    // .83
                 InkMarkBg = Freeze(Color.FromArgb(24, 20, 24, 31));        // .094

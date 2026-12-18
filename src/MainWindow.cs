@@ -311,6 +311,15 @@ namespace FindBrowser
         private Border _bmFooterBtn;
         private Border _extFooterBtn;
         private Border _dlFooterBtn;
+        private Border _dlFooterDot;
+        private Border _spaceSwitcherPill;
+        private TextBlock _spaceSwitcherLabel;
+        private UIElement _spaceSwitcherChevron;
+        private Border _updateBanner;
+        private TextBlock _updateBannerText;
+        private Border _updateRestartBtn;
+        private string _pendingUpdateSetupUrl;
+        private string _pendingUpdateVersion;
         private Border _settingsFooterBtn;
         private Border _sidebarGripPill;
         private Border _mediaPlayerCard;
@@ -622,29 +631,30 @@ namespace FindBrowser
             _spaceTitleText = new TextBlock();
             _spaceDotsPanel = new StackPanel();
 
-            // Sleek 38px rounded-pill AddressLine at top of sidebar column with search icon & Site Settings button
+            // Sleek rounded-pill search bar at top of sidebar column (matches reference glass pill)
             _alwaysAddressBar = new Border
             {
-                Height = 38,
-                CornerRadius = new CornerRadius(14),
-                Background = Palette.FrameTile,
-                BorderBrush = Palette.Hairline,
+                Height = 34,
+                CornerRadius = new CornerRadius(10),
+                Background = Palette.SearchPillBg,
+                BorderBrush = Palette.SearchPillBorder,
                 BorderThickness = new Thickness(1),
-                Margin = new Thickness(0, 0, 0, 8),
-                Padding = new Thickness(12, 0, 7, 0),
+                Margin = new Thickness(0, 2, 0, 10),
+                Padding = new Thickness(10, 0, 6, 0),
                 Visibility = Visibility.Collapsed
             };
             var addrLineGrid = new Grid();
             addrLineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             addrLineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             addrLineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var addrSearchIcon = new TextBlock
+            var addrSearchIcon = new Border
             {
-                Text = "⌕",
-                FontSize = 16.5,
-                Foreground = Palette.FrameMuted,
+                Width = 14,
+                Height = 14,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 7, 1)
+                Margin = new Thickness(0, 0, 8, 0),
+                Opacity = 0.72,
+                Child = VectorIcons.Draw(VectorIcons.SearchPath, Palette.FrameMuted, 13, 1.55)
             };
             Grid.SetColumn(addrSearchIcon, 0);
             addrLineGrid.Children.Add(addrSearchIcon);
@@ -765,19 +775,38 @@ namespace FindBrowser
             DockPanel.SetDock(_foldersPanel, Dock.Top);
             sidebarDock.Children.Add(_foldersPanel);
 
-            // Second divider: separates Folders from regular Tabs, with "Clear" right above regular tabs!
-            var clearUnpinnedBtn = new TextBlock
+            // Second divider: subtle hairline separating Folders from regular Tabs, with clean vector "Tidy" button
+            var tidyIcon = VectorIcons.Draw(VectorIcons.TidyPath, Palette.FrameMuted, 11.5, 1.45);
+            var tidyLabel = new TextBlock
             {
-                Text = "Clear",
-                FontSize = 11,
+                Text = "Tidy",
+                FontSize = 11.5,
                 Foreground = Palette.FrameMuted,
-                Cursor = Cursors.Hand,
-                Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 0, 0)
             };
-            clearUnpinnedBtn.MouseEnter += (s, e) => clearUnpinnedBtn.Foreground = Palette.Ink;
-            clearUnpinnedBtn.MouseLeave += (s, e) => clearUnpinnedBtn.Foreground = Palette.FrameMuted;
-            clearUnpinnedBtn.MouseLeftButtonUp += (s, e) =>
+            var tidyRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(8, 0, 2, 0),
+                Background = Brushes.Transparent,
+                ToolTip = "Close unpinned, ungrouped tabs"
+            };
+            tidyRow.Children.Add(tidyIcon);
+            tidyRow.Children.Add(tidyLabel);
+            tidyRow.MouseEnter += (s, e) =>
+            {
+                tidyLabel.Foreground = Palette.Ink;
+                tidyRow.Opacity = 1.0;
+            };
+            tidyRow.MouseLeave += (s, e) =>
+            {
+                tidyLabel.Foreground = Palette.FrameMuted;
+                tidyRow.Opacity = 0.85;
+            };
+            tidyRow.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true;
                 var toClose = GetTabsForActiveSpace().Where(t => !t.Pinned && string.IsNullOrEmpty(t.GroupId)).ToList();
@@ -788,12 +817,13 @@ namespace FindBrowser
                     if (tc != blankTab) CloseTab(tc);
                 }
             };
+            tidyRow.Opacity = 0.85;
             var foldersDivDock = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(clearUnpinnedBtn, Dock.Right);
-            foldersDivDock.Children.Add(clearUnpinnedBtn);
-            _foldersDividerLine = new Border { Height = 1, Background = Palette.Hairline, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(tidyRow, Dock.Right);
+            foldersDivDock.Children.Add(tidyRow);
+            _foldersDividerLine = new Border { Height = 1, Background = Palette.Hairline, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.65 };
             foldersDivDock.Children.Add(_foldersDividerLine);
-            _foldersDivider = new Border { Margin = new Thickness(0, 2, 0, 6), Child = foldersDivDock };
+            _foldersDivider = new Border { Margin = new Thickness(2, 6, 0, 6), Child = foldersDivDock };
             DockPanel.SetDock(_foldersDivider, Dock.Top);
             sidebarDock.Children.Add(_foldersDivider);
 
@@ -910,10 +940,67 @@ namespace FindBrowser
                 PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade
             };
 
-            // Official driceroland/Search SideFoot (Side.swift:2018-2030):
-            // Default: [SpaceDot] [Extensions] [Bookmarks] [Downloads] grouped left, quiet Settings sliders on right
-            // One button per space (ShowSpaceButtons): [Extensions] [Bookmarks] [SpaceButtons...] [Downloads] centred at the foot!
-            var footerRow = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            // Clean Update Ready pill banner (only visible when a newer release is found)
+            var updIcon = new Border
+            {
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = VectorIcons.Draw(VectorIcons.DownloadsPath, Palette.FrameMuted, 12.5, 1.5)
+            };
+            _updateBannerText = new TextBlock
+            {
+                Text = "Update ready",
+                FontSize = 12,
+                FontWeight = FontWeights.Medium,
+                Foreground = Palette.Ink,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _updateRestartBtn = new Border
+            {
+                CornerRadius = new CornerRadius(999),
+                Background = Palette.Ink,
+                Padding = new Thickness(11, 4, 11, 4),
+                Cursor = Cursors.Hand,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "Restart",
+                    FontSize = 11.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Palette.Ground
+                }
+            };
+            _updateRestartBtn.MouseEnter += (s, e) => _updateRestartBtn.Opacity = 0.88;
+            _updateRestartBtn.MouseLeave += (s, e) => _updateRestartBtn.Opacity = 1.0;
+            _updateRestartBtn.MouseLeftButtonUp += async (s, e) =>
+            {
+                e.Handled = true;
+                if (!string.IsNullOrEmpty(_pendingUpdateSetupUrl) && !string.IsNullOrEmpty(_pendingUpdateVersion))
+                {
+                    await DownloadAndRunUpdateAsync(_pendingUpdateSetupUrl, _pendingUpdateVersion);
+                }
+            };
+            var updDock = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(updIcon, Dock.Left);
+            DockPanel.SetDock(_updateRestartBtn, Dock.Right);
+            updDock.Children.Add(updIcon);
+            updDock.Children.Add(_updateRestartBtn);
+            updDock.Children.Add(_updateBannerText);
+            _updateBanner = new Border
+            {
+                CornerRadius = new CornerRadius(999),
+                Background = Palette.FolderCardBg,
+                BorderBrush = Palette.FolderCardBorder,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 5, 5, 5),
+                Margin = new Thickness(0, 0, 0, 6),
+                Visibility = Visibility.Collapsed,
+                Child = updDock
+            };
+            footerStack.Children.Add(_updateBanner);
+
+            // Refined sidebar footer: [Downloads+dot] [Extensions] [Bookmarks] on left | centered [Workspace ^] | quiet [Settings] on right
+            var footerRow = new Grid { Height = 30, Margin = new Thickness(0, 2, 0, 0) };
             _footerDoorsWrap = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -928,6 +1015,7 @@ namespace FindBrowser
                 Background = Brushes.Transparent,
                 Margin = new Thickness(0, 0, 2, 0),
                 Cursor = Cursors.Hand,
+                Visibility = Visibility.Collapsed,
                 ToolTip = "Spaces (Alt+1..9)",
                 Child = VectorIcons.Draw(VectorIcons.HomePath, Palette.FrameMuted, 13, 1.5)
             };
@@ -935,25 +1023,71 @@ namespace FindBrowser
             _spaceFooterBtn.MouseLeave += (s, e) => _spaceFooterBtn.Background = Brushes.Transparent;
             _spaceFooterBtn.MouseLeftButtonUp += (s, e) => ShowSpacesMenu(_spaceFooterBtn);
 
+            _dlFooterBtn = CreateVectorIconButton(VectorIcons.DownloadsPath, "Downloads (Ctrl+J)", () => ShowDownloadsDrawer());
+            _dlFooterBtn.Margin = new Thickness(0, 0, 1, 0);
+            _dlFooterDot = new Border
+            {
+                Width = 6,
+                Height = 6,
+                CornerRadius = new CornerRadius(3),
+                Background = Palette.UpdateDot,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 3, 3, 0),
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed
+            };
+            var dlHost = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            dlHost.Children.Add(_dlFooterBtn);
+            dlHost.Children.Add(_dlFooterDot);
+
             _extFooterBtn = CreateVectorIconButton(VectorIcons.ExtensionPath, "Extensions", () => ShowExtensionsDrawer());
-            _extFooterBtn.Margin = new Thickness(0, 0, 2, 0);
+            _extFooterBtn.Margin = new Thickness(0, 0, 1, 0);
             _bmFooterBtn = CreateVectorIconButton(VectorIcons.BookmarkPath, "Bookmarks (Ctrl+Shift+B)", () => ShowBookmarksPopover(_bmFooterBtn));
-            _bmFooterBtn.Margin = new Thickness(0, 0, 2, 0);
+            _bmFooterBtn.Margin = new Thickness(0, 0, 1, 0);
             _spaceButtonsPanel = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 VerticalAlignment = VerticalAlignment.Center,
                 Visibility = Visibility.Collapsed
             };
-            _dlFooterBtn = CreateVectorIconButton(VectorIcons.DownloadsPath, "Downloads (Ctrl+J)", () => ShowDownloadsDrawer());
-            _dlFooterBtn.Margin = new Thickness(0, 0, 2, 0);
 
+            _footerDoorsWrap.Children.Add(dlHost);
             _footerDoorsWrap.Children.Add(_spaceFooterBtn);
             _footerDoorsWrap.Children.Add(_extFooterBtn);
             _footerDoorsWrap.Children.Add(_bmFooterBtn);
             _footerDoorsWrap.Children.Add(_spaceButtonsPanel);
-            _footerDoorsWrap.Children.Add(_dlFooterBtn);
             footerRow.Children.Add(_footerDoorsWrap);
+
+            // Centered Workspace Switcher pill ("Personal ⌃" / "Work ⌃") matching the reference mockup
+            _spaceSwitcherLabel = new TextBlock
+            {
+                Text = "Personal",
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Palette.Ink,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _spaceSwitcherChevron = VectorIcons.Draw(VectorIcons.ChevronUpPath, Palette.FrameMuted, 9.5, 1.7);
+            var swStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            swStack.Children.Add(_spaceSwitcherLabel);
+            var swChevWrap = new Border { Margin = new Thickness(5, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = _spaceSwitcherChevron };
+            swStack.Children.Add(swChevWrap);
+            _spaceSwitcherPill = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(8, 4, 8, 4),
+                Background = Brushes.Transparent,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.Hand,
+                ToolTip = "Switch Workspace (Alt+1..9)",
+                Child = swStack
+            };
+            _spaceSwitcherPill.MouseEnter += (s, e) => _spaceSwitcherPill.Background = Palette.FrameHover;
+            _spaceSwitcherPill.MouseLeave += (s, e) => _spaceSwitcherPill.Background = Brushes.Transparent;
+            _spaceSwitcherPill.MouseLeftButtonUp += (s, e) => { e.Handled = true; ShowSpacesMenu(_spaceSwitcherPill); };
+            footerRow.Children.Add(_spaceSwitcherPill);
 
             _settingsFooterBtn = CreateVectorIconButton(VectorIcons.SlidersPath, "Settings (Ctrl+,)", () => OpenOrSelectSettingsTab());
             _settingsFooterBtn.Margin = new Thickness(0);
@@ -4323,10 +4457,31 @@ namespace FindBrowser
             Store.SaveExtensions();
         }
 
+        private async Task DownloadAndRunUpdateAsync(string dlUrl, string safeTag)
+        {
+            const string repo = "busyflow/Find";
+            if (!dlUrl.StartsWith("https://github.com/" + repo + "/", StringComparison.OrdinalIgnoreCase) &&
+                !dlUrl.StartsWith("https://objects.githubusercontent.com/", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Blocked untrusted update download URL.", "Find Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            string setupPath = Path.Combine(Path.GetTempPath(), "Find-Setup-" + safeTag + ".exe");
+            await Task.Run(() =>
+            {
+                using (var wc = new System.Net.WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "FindBrowser/1.0.0");
+                    wc.DownloadFile(dlUrl, setupPath);
+                }
+            });
+            Process.Start(new ProcessStartInfo { FileName = setupPath, Arguments = "/S", UseShellExecute = true });
+        }
+
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Find";
-            const string currentVersion = "0.0058";
+            const string currentVersion = "0.0059";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -4334,7 +4489,7 @@ namespace FindBrowser
                 {
                     using (var wc = new System.Net.WebClient())
                     {
-                        wc.Headers.Add("User-Agent", "SearchBrowser/1.0.0");
+                        wc.Headers.Add("User-Agent", "FindBrowser/1.0.0");
                         return wc.DownloadString("https://api.github.com/repos/" + repo + "/releases/latest");
                     }
                 });
@@ -4358,18 +4513,17 @@ namespace FindBrowser
                     MessageBox.Show("Blocked untrusted update download URL.", "Find Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
+                _pendingUpdateSetupUrl = dlUrl;
+                _pendingUpdateVersion = safeTag;
+                if (_updateBanner != null && _updateBannerText != null)
+                {
+                    _updateBannerText.Text = "Update ready";
+                    _updateBanner.ToolTip = "Find v" + safeTag + " is ready to install";
+                    _updateBanner.Visibility = Visibility.Visible;
+                }
                 if (MessageBox.Show("Update available: v" + safeTag + " (current: v" + currentVersion + ").\n\nDownload and install now?", "Find Updates", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                 {
-                    string setupPath = Path.Combine(Path.GetTempPath(), "Find-Setup-" + safeTag + ".exe");
-                    await Task.Run(() =>
-                    {
-                        using (var wc = new System.Net.WebClient())
-                        {
-                            wc.Headers.Add("User-Agent", "SearchBrowser/1.0.0");
-                            wc.DownloadFile(dlUrl, setupPath);
-                        }
-                    });
-                    Process.Start(new ProcessStartInfo { FileName = setupPath, Arguments = "/S", UseShellExecute = true });
+                    await DownloadAndRunUpdateAsync(dlUrl, safeTag);
                 }
             }
             catch (System.Net.WebException wex)
@@ -5058,6 +5212,18 @@ namespace FindBrowser
             bool spGrad;
             bool hasTint = TryGetSpaceColorSpec(sp.ColorKey, out spC1, out spC2, out spGrad);
             Brush activeSpaceBrush = hasTint ? (Brush)new SolidColorBrush(spC1) : Palette.FrameMuted;
+            if (_spaceSwitcherLabel != null)
+            {
+                _spaceSwitcherLabel.Text = sp.Name;
+                _spaceSwitcherLabel.Foreground = Palette.Ink;
+            }
+            if (_spaceSwitcherChevron != null)
+            {
+                var swChevFe = _spaceSwitcherChevron as FrameworkElement;
+                var swChevBorder = swChevFe != null ? swChevFe.Parent as Border : null;
+                if (swChevBorder != null)
+                    swChevBorder.Child = VectorIcons.Draw(VectorIcons.ChevronUpPath, Palette.FrameMuted, 9.5, 1.7);
+            }
             if (_spaceFooterBtn != null)
             {
                 _spaceFooterBtn.Child = VectorIcons.Draw(VectorIcons.GetSpaceIconPath(sp.IconName), hasTint ? activeSpaceBrush : Palette.FrameMuted, 13, 1.5);
@@ -5191,12 +5357,19 @@ namespace FindBrowser
             if (_bmDoor != null) _bmDoor.Visibility = (showAtTop && Store.Prefs.ShowBookmarksBtn) ? Visibility.Visible : Visibility.Collapsed;
 
             bool showSpaceBtns = Store.Prefs.SpacesEnabled && Store.Prefs.ShowSpaceButtons && !showAtTop;
-            if (_spaceFooterBtn != null) _spaceFooterBtn.Visibility = (!showSpaceBtns && (Store.Prefs.SpacesEnabled || Store.Prefs.ShowProfileBtn)) ? Visibility.Visible : Visibility.Collapsed;
+            bool isIconsOnly = string.Equals(Store.Prefs.TabLayout, "IconsOnly", StringComparison.OrdinalIgnoreCase);
+            if (_spaceFooterBtn != null) _spaceFooterBtn.Visibility = (isIconsOnly && !showSpaceBtns && (Store.Prefs.SpacesEnabled || Store.Prefs.ShowProfileBtn)) ? Visibility.Visible : Visibility.Collapsed;
+            if (_spaceSwitcherPill != null) _spaceSwitcherPill.Visibility = (!showSpaceBtns && !isIconsOnly && (Store.Prefs.SpacesEnabled || Store.Prefs.ShowProfileBtn)) ? Visibility.Visible : Visibility.Collapsed;
             if (_spaceButtonsPanel != null) _spaceButtonsPanel.Visibility = showSpaceBtns ? Visibility.Visible : Visibility.Collapsed;
             if (_footerDoorsWrap != null) _footerDoorsWrap.HorizontalAlignment = showSpaceBtns ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             if (_bmFooterBtn != null) _bmFooterBtn.Visibility = (!showAtTop && Store.Prefs.ShowBookmarksBtn) ? Visibility.Visible : Visibility.Collapsed;
             if (_extFooterBtn != null) _extFooterBtn.Visibility = (!showAtTop && Store.Prefs.ShowExtBtn) ? Visibility.Visible : Visibility.Collapsed;
             if (_dlFooterBtn != null) _dlFooterBtn.Visibility = (!showAtTop && showDl) ? Visibility.Visible : Visibility.Collapsed;
+            if (_dlFooterDot != null)
+            {
+                _dlFooterDot.Background = Palette.UpdateDot;
+                _dlFooterDot.Visibility = (showDl && hasActiveDl) ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
 
         private void UpdateMediaPlayerCard()
@@ -5516,17 +5689,16 @@ namespace FindBrowser
             {
                 var cap = folder;
                 Color accent = ParseHexColor(cap.ColorHex, Color.FromRgb(110, 86, 207));
-                byte bodyBgAlpha = Palette.IsDark ? (byte)24 : (byte)18;
-                byte hdrBgAlpha = Palette.IsDark ? (byte)64 : (byte)46;
-                byte bdAlpha = Palette.IsDark ? (byte)80 : (byte)68;
+                byte bodyBgAlpha = Palette.IsDark ? (byte)18 : (byte)14;
+                byte bdAlpha = Palette.IsDark ? (byte)36 : (byte)28;
                 var card = new Border
                 {
-                    CornerRadius = new CornerRadius(10),
+                    CornerRadius = new CornerRadius(12),
                     Background = new SolidColorBrush(Color.FromArgb(bodyBgAlpha, accent.R, accent.G, accent.B)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(bdAlpha, accent.R, accent.G, accent.B)),
                     BorderThickness = new Thickness(1),
-                    Margin = new Thickness(0, 2, 0, 4),
-                    Padding = new Thickness(3),
+                    Margin = new Thickness(0, 2, 0, 5),
+                    Padding = new Thickness(4, 4, 4, cap.Expanded && cap.Links != null && cap.Links.Count > 0 ? 5 : 4),
                     Tag = cap
                 };
                 var cardStack = new StackPanel();
@@ -5534,74 +5706,109 @@ namespace FindBrowser
                 var hdr = new DockPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent };
                 var hdrPill = new Border
                 {
-                    CornerRadius = new CornerRadius(7),
-                    Background = new SolidColorBrush(Color.FromArgb(hdrBgAlpha, accent.R, accent.G, accent.B)),
-                    Padding = new Thickness(7, 5, 7, 5),
+                    CornerRadius = new CornerRadius(8),
+                    Background = Brushes.Transparent,
+                    Padding = new Thickness(6, 4, 6, 4),
                     Child = hdr
                 };
-                var ic = DrawFolderVectorIcon(cap.Icon, 13, Brushes.White);
+                hdrPill.MouseEnter += (hs, he) => hdrPill.Background = Palette.FrameHover;
+                hdrPill.MouseLeave += (hs, he) => hdrPill.Background = Brushes.Transparent;
+
+                var ic = DrawFolderVectorIcon(cap.Icon, 13, Palette.FrameMuted);
                 ic.Margin = new Thickness(0, 0, 7, 0);
                 ic.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(ic, Dock.Left);
                 hdr.Children.Add(ic);
 
                 int linkCount = cap.Links != null ? cap.Links.Count : 0;
-                var rightMeta = new TextBlock
+                if (!cap.Expanded && linkCount > 0)
                 {
-                    Text = (cap.Pinned ? "📌 " : "") + (cap.Expanded ? "⌃" : (linkCount > 0 ? linkCount + " ⌄" : "⌄")),
-                    FontSize = 11,
-                    Foreground = Palette.FrameMuted,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(6, 0, 0, 0)
-                };
-                DockPanel.SetDock(rightMeta, Dock.Right);
-                hdr.Children.Add(rightMeta);
+                    // Collapsed card: horizontal mini-stack of up to 3 site badges + count (matches reference "Reading list")
+                    var previewStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+                    var sampleLinks = cap.Links.Take(3).ToList();
+                    foreach (var sl in sampleLinks)
+                    {
+                        var miniIcon = new Border
+                        {
+                            Margin = new Thickness(2, 0, 0, 0),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Child = CreateMiniDomainBadge(sl.Url, 13)
+                        };
+                        previewStack.Children.Add(miniIcon);
+                    }
+                    previewStack.Children.Add(new TextBlock
+                    {
+                        Text = linkCount.ToString(),
+                        FontSize = 11.5,
+                        FontWeight = FontWeights.Medium,
+                        Foreground = Palette.FrameMuted,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(5, 0, 1, 0)
+                    });
+                    DockPanel.SetDock(previewStack, Dock.Right);
+                    hdr.Children.Add(previewStack);
+                }
+                else if (cap.Pinned)
+                {
+                    var pinGlyph = VectorIcons.Draw(VectorIcons.PinSmallPath, Palette.FrameMuted, 11, 1.4);
+                    var pinWrap = new Border { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.72, Child = pinGlyph };
+                    DockPanel.SetDock(pinWrap, Dock.Right);
+                    hdr.Children.Add(pinWrap);
+                }
 
-                hdr.Children.Add(new TextBlock
+                var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                titleRow.Children.Add(new TextBlock
                 {
                     Text = string.IsNullOrEmpty(cap.Name) ? "Folder" : cap.Name,
                     FontSize = 12.5,
-                    FontWeight = FontWeights.SemiBold,
+                    FontWeight = FontWeights.Medium,
                     Foreground = Palette.Ink,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
+                var chev = VectorIcons.Draw(cap.Expanded ? VectorIcons.ChevronUpPath : VectorIcons.ChevronDownPath, Palette.FrameMuted, 9.5, 1.65);
+                titleRow.Children.Add(new Border { Margin = new Thickness(6, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75, Child = chev });
+                hdr.Children.Add(titleRow);
 
-                hdr.MouseLeftButtonUp += (s, e) =>
+                hdrPill.MouseLeftButtonUp += (s, e) =>
                 {
                     e.Handled = true;
                     cap.Expanded = !cap.Expanded;
                     SaveSidebarFolders();
                     RefreshSidebarFolders();
                 };
-                hdr.MouseRightButtonUp += (s, e) =>
+                hdrPill.MouseRightButtonUp += (s, e) =>
                 {
                     e.Handled = true;
-                    ShowThemedFolderMenu(cap, hdr);
+                    ShowThemedFolderMenu(cap, hdrPill);
                 };
                 cardStack.Children.Add(hdrPill);
 
                 if (cap.Expanded && cap.Links != null && cap.Links.Count > 0)
                 {
-                    var linksStack = new StackPanel { Margin = new Thickness(6, 5, 0, 1) };
+                    var linksStack = new StackPanel { Margin = new Thickness(2, 2, 0, 0) };
                     foreach (var lnk in cap.Links.ToList())
                     {
                         var capLink = lnk;
                         var row = new Border
                         {
-                            CornerRadius = new CornerRadius(6),
-                            Padding = new Thickness(6, 4, 6, 4),
+                            CornerRadius = new CornerRadius(8),
+                            Padding = new Thickness(8, 5, 8, 5),
+                            Margin = new Thickness(0, 1, 0, 0),
                             Cursor = Cursors.Hand,
                             Background = Brushes.Transparent
                         };
                         var rowDock = new DockPanel();
-                        var rm = new TextBlock
+                        var rm = new Border
                         {
-                            Text = "×",
-                            FontSize = 11,
-                            Foreground = Palette.FrameMuted,
+                            Width = 16,
+                            Height = 16,
+                            CornerRadius = new CornerRadius(8),
+                            Background = Brushes.Transparent,
                             Visibility = Visibility.Collapsed,
-                            Margin = new Thickness(6, 0, 0, 0)
+                            Margin = new Thickness(6, 0, 0, 0),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Child = VectorIcons.Draw(VectorIcons.CloseSmallPath, Palette.FrameMuted, 8.5, 1.65)
                         };
                         rm.MouseLeftButtonUp += (rs, re) =>
                         {
@@ -5612,11 +5819,22 @@ namespace FindBrowser
                         };
                         DockPanel.SetDock(rm, Dock.Right);
                         rowDock.Children.Add(rm);
+
+                        var lnkBadge = new Border
+                        {
+                            Margin = new Thickness(0, 0, 8, 0),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Child = CreateMiniDomainBadge(capLink.Url, 14)
+                        };
+                        DockPanel.SetDock(lnkBadge, Dock.Left);
+                        rowDock.Children.Add(lnkBadge);
+
                         rowDock.Children.Add(new TextBlock
                         {
                             Text = string.IsNullOrEmpty(capLink.Title) ? capLink.Url : capLink.Title,
                             FontSize = 12,
-                            Foreground = Palette.Ink,
+                            Foreground = Palette.FrameMuted,
+                            VerticalAlignment = VerticalAlignment.Center,
                             TextTrimming = TextTrimming.CharacterEllipsis
                         });
                         row.Child = rowDock;
@@ -6068,14 +6286,27 @@ namespace FindBrowser
             if (_alwaysAddressBar != null)
             {
                 _alwaysAddressBar.Visibility = (Store.Prefs.AlwaysShowAddressBar && !isIconsOnly && !isTop) ? Visibility.Visible : Visibility.Collapsed;
-                _alwaysAddressBar.Height = Store.Prefs.RoomierTabs ? 36 : 28;
-                _alwaysAddressBar.Background = Palette.FrameHover;
+                _alwaysAddressBar.Height = Store.Prefs.RoomierTabs ? 36 : 32;
+                _alwaysAddressBar.Background = Palette.SearchPillBg;
+                _alwaysAddressBar.BorderBrush = Palette.SearchPillBorder;
                 _alwaysAddressInput.Background = Brushes.Transparent;
                 _alwaysAddressInput.Foreground = _alwaysAddressInput.IsKeyboardFocused ? Palette.Ink : Palette.FrameMuted;
                 _alwaysAddressInput.CaretBrush = Palette.Ink;
                 if (_alwaysAddressSiteBtn != null)
-                    _alwaysAddressSiteBtn.Child = VectorIcons.Draw(VectorIcons.SlidersPath, Palette.FrameMuted, 11, 1.45);
+                    _alwaysAddressSiteBtn.Child = VectorIcons.Draw(VectorIcons.SlidersPath, Palette.FrameMuted, 11.5, 1.45);
                 UpdateAlwaysAddressLine();
+            }
+            if (_updateBanner != null)
+            {
+                _updateBanner.Background = Palette.FolderCardBg;
+                _updateBanner.BorderBrush = Palette.FolderCardBorder;
+                if (_updateBannerText != null) _updateBannerText.Foreground = Palette.Ink;
+                if (_updateRestartBtn != null)
+                {
+                    _updateRestartBtn.Background = Palette.Ink;
+                    var tb = _updateRestartBtn.Child as TextBlock;
+                    if (tb != null) tb.Foreground = Palette.Ground;
+                }
             }
             if (_bookmarksBar != null)
             {
@@ -6264,6 +6495,40 @@ namespace FindBrowser
             return Math.Max(32, Math.Floor((inner - gap * cols - 2) / cols));
         }
 
+        private UIElement CreateMiniDomainBadge(string url, double size)
+        {
+            UIElement brand = VectorIcons.TryDrawBrandIcon(url, size);
+            if (brand != null) return brand;
+            string host = Address.DisplayHost(url ?? "");
+            string letter = string.IsNullOrEmpty(host) ? "•" : host.Substring(0, 1).ToUpperInvariant();
+            Color[] colors = new[]
+            {
+                Color.FromRgb(110, 86, 207), Color.FromRgb(234, 118, 43),
+                Color.FromRgb(59, 130, 246), Color.FromRgb(42, 143, 130),
+                Color.FromRgb(214, 69, 107), Color.FromRgb(99, 102, 241)
+            };
+            int h = 0;
+            foreach (char ch in host) h = (h * 31 + ch) & 0x7FFFFFFF;
+            Color bg = colors[h % colors.Length];
+            return new Border
+            {
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(3.5),
+                Background = new SolidColorBrush(bg),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = letter,
+                    FontSize = Math.Max(7.5, size - 5.5),
+                    FontWeight = FontWeights.Bold,
+                    Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+        }
+
         private void RefreshTabRows()
         {
             _pinsPanel.Children.Clear();
@@ -6287,16 +6552,19 @@ namespace FindBrowser
             {
                 bool isLive = pin == _activeTab || (_isSplitView && (pin == _splitLeftTab || pin == _splitRightTab));
                 bool isClosedPin = pin.IsSleeping && !isLive;
-                Brush pinBg = isLive ? Palette.FramePinLive : (isClosedPin ? Palette.FrameTile : Palette.FrameHover);
+                Brush pinBg = isLive ? Palette.FramePinLive : (isClosedPin ? Palette.FrameTile : Palette.PinTileBg);
+                Brush pinBorder = isLive ? Palette.FolderCardBorder : Palette.PinTileBorder;
                 Brush pinFg = isLive ? Palette.Ink : (isClosedPin ? Palette.FrameFaint : Palette.FrameMuted);
                 var sq = new Border
                 {
                     Tag = pin,
                     Width = cellW,
-                    Height = isIconsOnly ? 32 : 34,
+                    Height = isIconsOnly ? 32 : 36,
                     Margin = new Thickness(0, 0, 4, 4),
-                    CornerRadius = new CornerRadius(9),
+                    CornerRadius = new CornerRadius(10),
                     Background = pinBg,
+                    BorderBrush = pinBorder,
+                    BorderThickness = new Thickness(1),
                     Cursor = Cursors.Hand,
                     ToolTip = pin.DisplayTitle + "\n" + pin.Url
                 };
@@ -6367,42 +6635,75 @@ namespace FindBrowser
 
             int tabNumCounter = 1;
 
-            // 2. Collapsible Tab Groups / Folders in current Space
+            // 2. Collapsible Tab Groups / Folder Cards in current Space (matches reference translucent rounded cards)
             var spaceGroups = Store.TabGroups.Where(g => string.Equals(g.SpaceId, Store.Prefs.ActiveSpaceId, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var grp in spaceGroups)
             {
                 var grpTabs = unpinned.Where(t => t.GroupId == grp.Id).ToList();
                 if (!isIconsOnly)
                 {
+                    var grpCard = new Border
+                    {
+                        CornerRadius = new CornerRadius(12),
+                        Background = Palette.FolderCardBg,
+                        BorderBrush = Palette.FolderCardBorder,
+                        BorderThickness = new Thickness(1),
+                        Margin = new Thickness(0, 5, 0, 4),
+                        Padding = new Thickness(4, 4, 4, (!grp.Collapsed && grpTabs.Count > 0) ? 4 : 4)
+                    };
+                    var grpStack = new StackPanel { Orientation = Orientation.Vertical };
+
                     var hdr = new Border
                     {
-                        Height = 26,
-                        CornerRadius = new CornerRadius(6),
-                        Margin = new Thickness(0, 4, 0, 1),
-                        Padding = new Thickness(8, 0, 8, 0),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(6, 4, 6, 4),
                         Background = Brushes.Transparent,
                         Cursor = Cursors.Hand
                     };
-                    var hdrDock = new DockPanel();
-                    var countLbl = new TextBlock
-                    {
-                        Text = grpTabs.Count.ToString(),
-                        FontSize = 11,
-                        Foreground = Palette.FrameMuted,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    DockPanel.SetDock(countLbl, Dock.Right);
-                    hdrDock.Children.Add(countLbl);
+                    hdr.MouseEnter += (hs, he) => hdr.Background = Palette.FrameHover;
+                    hdr.MouseLeave += (hs, he) => hdr.Background = Brushes.Transparent;
 
-                    var nameLbl = new TextBlock
+                    var hdrDock = new DockPanel();
+                    var folderIcon = VectorIcons.Draw(VectorIcons.FolderPath, Palette.FrameMuted, 13, 1.45);
+                    var folderWrap = new Border { Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, Child = folderIcon };
+                    DockPanel.SetDock(folderWrap, Dock.Left);
+                    hdrDock.Children.Add(folderWrap);
+
+                    if (grp.Collapsed && grpTabs.Count > 0)
                     {
-                        Text = (grp.Collapsed ? "▸ " : "▾ ") + grp.Name,
-                        FontSize = 11.5,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = Palette.FrameMuted,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    hdrDock.Children.Add(nameLbl);
+                        var miniStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                        foreach (var gtSample in grpTabs.Take(3))
+                        {
+                            var b = CreateMiniDomainBadge(gtSample.Url, 13);
+                            var bw = new Border { Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = b };
+                            miniStack.Children.Add(bw);
+                        }
+                        miniStack.Children.Add(new TextBlock
+                        {
+                            Text = grpTabs.Count.ToString(),
+                            FontSize = 11.5,
+                            FontWeight = FontWeights.Medium,
+                            Foreground = Palette.FrameMuted,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(5, 0, 1, 0)
+                        });
+                        DockPanel.SetDock(miniStack, Dock.Right);
+                        hdrDock.Children.Add(miniStack);
+                    }
+
+                    var titleWrap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    titleWrap.Children.Add(new TextBlock
+                    {
+                        Text = grp.Name,
+                        FontSize = 12.5,
+                        FontWeight = FontWeights.Medium,
+                        Foreground = Palette.Ink,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    var grpChev = VectorIcons.Draw(grp.Collapsed ? VectorIcons.ChevronDownPath : VectorIcons.ChevronUpPath, Palette.FrameMuted, 9.5, 1.65);
+                    titleWrap.Children.Add(new Border { Margin = new Thickness(6, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75, Child = grpChev });
+                    hdrDock.Children.Add(titleWrap);
                     hdr.Child = hdrDock;
 
                     var capGrp = grp;
@@ -6434,14 +6735,24 @@ namespace FindBrowser
                         });
                         m.IsOpen = true;
                     };
-                    _tabsStack.Children.Add(hdr);
-                }
+                    grpStack.Children.Add(hdr);
 
-                if (!grp.Collapsed)
+                    if (!grp.Collapsed)
+                    {
+                        foreach (var gt in grpTabs)
+                        {
+                            grpStack.Children.Add(CreateVerticalTabRow(gt, true, tabNumCounter++));
+                        }
+                    }
+
+                    grpCard.Child = grpStack;
+                    _tabsStack.Children.Add(grpCard);
+                }
+                else if (!grp.Collapsed)
                 {
                     foreach (var gt in grpTabs)
                     {
-                        _tabsStack.Children.Add(CreateVerticalTabRow(gt, !isIconsOnly, tabNumCounter++));
+                        _tabsStack.Children.Add(CreateVerticalTabRow(gt, false, tabNumCounter++));
                     }
                 }
             }
@@ -7057,9 +7368,9 @@ namespace FindBrowser
                 Tag = tab,
                 Height = rowHeight,
                 CornerRadius = new CornerRadius(9),
-                Margin = new Thickness(indented ? 10 : 0, 1, 0, 1),
-                Padding = isIconsOnly ? new Thickness(0) : new Thickness(10, 0, 8, 0),
-                Background = isSecondarySplit ? Palette.FrameHover : Brushes.Transparent,
+                Margin = new Thickness(indented ? 2 : 0, 1, indented ? 0 : 0, 1),
+                Padding = isIconsOnly ? new Thickness(0) : new Thickness(8, 0, 8, 0),
+                Background = (indented && isLive) ? Palette.FolderCardActiveRow : (isSecondarySplit ? Palette.FrameHover : Brushes.Transparent),
                 Cursor = Cursors.Hand,
                 AllowDrop = true,
                 ClipToBounds = true,
@@ -7092,7 +7403,7 @@ namespace FindBrowser
             }
             else
             {
-                bool hideIcon = isBlank && !tab.IsPrivate;
+                bool hideIcon = isBlank && !tab.IsPrivate && !indented;
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = hideIcon ? new GridLength(0) : new GridLength(23) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -7104,6 +7415,8 @@ namespace FindBrowser
                         iconEl = new TextBlock { Text = "◌", FontSize = 11, Foreground = Palette.FrameMuted, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
                     else if (tab.IsPrivate)
                         iconEl = VectorIcons.Draw(VectorIcons.EyeOffPath, Palette.FrameMuted, 12, 1.45);
+                    else if (isBlank && indented)
+                        iconEl = VectorIcons.Draw(VectorIcons.GlobeSmallPath, isLive ? Palette.Ink : Palette.FrameMuted, 13.5, 1.4);
                     else if (tab.Url != null && (tab.Url.StartsWith("find://settings", StringComparison.OrdinalIgnoreCase) || tab.Url.StartsWith("find://history", StringComparison.OrdinalIgnoreCase)))
                         iconEl = CreateFaviconOrGlyph(tab, 15, true);
                     else
@@ -7113,8 +7426,7 @@ namespace FindBrowser
                     grid.Children.Add(iconAlign);
                 }
 
-                string sleepPrefix = (tab.IsSleeping && !isLive) ? "☾ " : "";
-                string normalLabel = sleepPrefix + (tab.KeepAwake ? "⚡ " : "") + (tab.IsAudible ? (tab.IsMuted ? "🔇 " : "🔊 ") : "") + tab.DisplayTitle;
+                string normalLabel = tab.DisplayTitle;
                 bool isInlineEdit = isLive && string.Equals(_editingTabId, tab.Id, StringComparison.OrdinalIgnoreCase);
 
                 if (isInlineEdit)
@@ -7228,17 +7540,43 @@ namespace FindBrowser
                 grid.Children.Add(titleBlock);
                 outerLayer.Children.Add(grid);
 
-                // Floating circular 15x15 close disc overlaid on right on hover (Oriel Row.tsx InkCloseDisc)
-                var closeBtn = new Border
+                // Right-aligned crisp vector status glyphs (audio speaker / sleep / keep-awake)
+                var rightStatusStack = new StackPanel
                 {
-                    Width = 15,
-                    Height = 15,
-                    CornerRadius = new CornerRadius(7.5),
-                    Background = Palette.InkCloseDisc,
+                    Orientation = Orientation.Horizontal,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Visibility = Visibility.Hidden,
-                    Child = VectorIcons.Draw(VectorIcons.CloseSmallPath, Palette.Ink, 7.5, 1.6)
+                    IsHitTestVisible = false,
+                    Margin = new Thickness(0, 0, 2, 0)
+                };
+                if (tab.KeepAwake)
+                {
+                    rightStatusStack.Children.Add(new Border { Margin = new Thickness(0, 0, 4, 0), Child = VectorIcons.Draw(VectorIcons.BoltPath, Palette.FrameMuted, 11, 1.45) });
+                }
+                if (tab.IsSleeping && !isLive)
+                {
+                    rightStatusStack.Children.Add(new Border { Margin = new Thickness(0, 0, 3, 0), Opacity = 0.65, Child = VectorIcons.Draw(VectorIcons.MoonPath, Palette.FrameMuted, 11, 1.45) });
+                }
+                if (tab.IsAudible)
+                {
+                    rightStatusStack.Children.Add(VectorIcons.Draw(tab.IsMuted ? VectorIcons.SpeakerOffPath : VectorIcons.SpeakerOnPath, isLive ? Palette.Ink : Palette.FrameMuted, 12.5, 1.4));
+                }
+                if (rightStatusStack.Children.Count > 0)
+                {
+                    outerLayer.Children.Add(rightStatusStack);
+                }
+
+                // Floating circular 16x16 close disc overlaid on right on hover (or always visible on active folder tab)
+                var closeBtn = new Border
+                {
+                    Width = 16,
+                    Height = 16,
+                    CornerRadius = new CornerRadius(8),
+                    Background = (indented && isLive) ? Brushes.Transparent : Palette.InkCloseDisc,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Visibility = (indented && isLive) ? Visibility.Visible : Visibility.Hidden,
+                    Child = VectorIcons.Draw(VectorIcons.CloseSmallPath, (indented && isLive) ? Palette.Ink : Palette.Ink, 8, 1.65)
                 };
                 var captured = tab;
                 closeBtn.MouseLeftButtonDown += (s, e) =>
@@ -7263,6 +7601,7 @@ namespace FindBrowser
 
                 row.MouseEnter += (s, e) =>
                 {
+                    rightStatusStack.Visibility = Visibility.Hidden;
                     closeBtn.Visibility = Visibility.Visible;
                     titleBlock.Inlines.Clear();
                     titleBlock.Inlines.Add(new System.Windows.Documents.Run(normalLabel) { Foreground = isLive ? Palette.Ink : Palette.InkHoverText });
@@ -7273,7 +7612,9 @@ namespace FindBrowser
                 };
                 row.MouseLeave += (s, e) =>
                 {
-                    closeBtn.Visibility = Visibility.Hidden;
+                    if (!(indented && isLive))
+                        closeBtn.Visibility = Visibility.Hidden;
+                    rightStatusStack.Visibility = (indented && isLive) ? Visibility.Hidden : Visibility.Visible;
                     applyRestText();
                     if (!isLive)
                     {

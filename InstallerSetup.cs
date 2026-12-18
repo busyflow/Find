@@ -48,7 +48,7 @@ namespace FindSetup
             });
             root.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = "Native Windows x64 + WebView2 browser (v0.0058)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
+                Text = "Native Windows x64 + WebView2 browser (v0.0059)\nDestination: %LOCALAPPDATA%\\Programs\\Find",
                 FontSize = 12.5,
                 Foreground = System.Windows.Media.Brushes.DimGray,
                 Margin = new Thickness(0, 0, 0, 16)

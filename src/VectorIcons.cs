@@ -32,6 +32,13 @@ namespace FindBrowser
         public const string CheckPath = "M 3.2,8.4 L 6.4,11.6 L 12.8,4.6";
         public const string MoreDotsPath = "M 4,8 A 0.9,0.9 0 1 1 2.2,8 A 0.9,0.9 0 1 1 4,8 M 8.9,8 A 0.9,0.9 0 1 1 7.1,8 A 0.9,0.9 0 1 1 8.9,8 M 13.8,8 A 0.9,0.9 0 1 1 12,8 A 0.9,0.9 0 1 1 13.8,8";
         public const string SlidersPath = "M 2.5,4.2 L 13.5,4.2 M 2.5,8 L 13.5,8 M 2.5,11.8 L 13.5,11.8 M 5.5,2.7 L 5.5,5.7 M 10.5,6.5 L 10.5,9.5 M 6.8,10.3 L 6.8,13.3";
+        public const string TidyPath = "M 8,2.2 L 8,7.4 M 4.4,7.4 L 11.6,7.4 L 12.6,13.4 L 3.4,13.4 Z M 6.3,10.2 L 6.0,13.4 M 9.7,10.2 L 10.0,13.4";
+        public const string SpeakerOnPath = "M 2.4,6.2 L 4.8,6.2 L 7.8,3.6 L 7.8,12.4 L 4.8,9.8 L 2.4,9.8 Z M 10.2,5.6 C 11.3,6.6 11.3,9.4 10.2,10.4 M 12.2,3.8 C 14.1,5.7 14.1,10.3 12.2,12.2";
+        public const string SpeakerOffPath = "M 2.4,6.2 L 4.8,6.2 L 7.8,3.6 L 7.8,12.4 L 4.8,9.8 L 2.4,9.8 Z M 10.2,6 L 13.8,10 M 13.8,6 L 10.2,10";
+        public const string MoonPath = "M 11.6,10.2 A 4.8,4.8 0 0 1 5.8,4.4 A 5.0,5.0 0 1 0 11.6,10.2 Z";
+        public const string BoltPath = "M 9.1,2.2 L 3.9,8.8 L 8.0,8.8 L 6.9,13.8 L 12.1,7.2 L 8.0,7.2 Z";
+        public const string PinSmallPath = "M 5.6,2.6 L 10.4,2.6 L 9.8,6.6 L 11.8,8.6 L 4.2,8.6 L 6.2,6.6 Z M 8,8.6 L 8,13.6";
+        public const string GlobeSmallPath = "M 8,2.2 A 5.8,5.8 0 1 0 8,13.8 A 5.8,5.8 0 1 0 8,2.2 Z M 2.5,8 L 13.5,8 M 8,2.2 C 6.2,4.3 6.2,11.7 8,13.8 C 9.8,11.7 9.8,4.3 8,2.2";
 
         // Oriel Inline Caption Buttons (Buttons.tsx:20-25, 16x16 viewBox, shown at 12x12, sw=1.45)
         public const string WinMinimizePath = "M 2.6,8 L 13.4,8";
