@@ -51,15 +51,18 @@ namespace FindBrowser
     {
         public DownloadRecord Record;
         public Border Track;
+        public Border ClipHost;
         public Border Fill;
-        public ScaleTransform FillScale;
-        public Border Shimmer;
-        public TranslateTransform ShimmerTranslate;
+        public System.Windows.Shapes.Path WavePath;
+        public TranslateTransform WaveTx;
+        public ScaleTransform WaveScale;
+        public Border IndetWaveHost;
+        public TranslateTransform IndetWaveTx;
+        public System.Windows.Shapes.Path IndetWavePath;
+        public TranslateTransform IndetWaveCruiseTx;
         public TextBlock PercentText;
         public TextBlock MetaText;
-        public TextBlock StateBadgeText;
-        public Border StateBadge;
-        public bool ShimmerRunning;
+        public bool WaveRunning;
         public bool IndeterminateRunning;
     }
 
@@ -71,6 +74,7 @@ namespace FindBrowser
         private static bool _downloadsLoaded = false;
         private static DateTime _lastDownloadNotifyUtc = DateTime.MinValue;
         private bool _isDownloadsDrawerOpen = false;
+        private ScrollViewer _drawerScroll;
         private DispatcherTimer _downloadPollTimer;
         private string _lastDownloadsStructureSig = "";
         private readonly Dictionary<string, DownloadRowRef> _activeDlRowRefs = new Dictionary<string, DownloadRowRef>();
@@ -86,15 +90,20 @@ namespace FindBrowser
         private TextBlock _downloadLiveMeta;
         private TextBlock _downloadLiveSpeed;
         private Border _downloadLiveTrack;
+        private Border _downloadLiveClipHost;
         private Border _downloadLiveFill;
-        private ScaleTransform _downloadLiveFillScale;
-        private Border _downloadLiveShimmer;
-        private TranslateTransform _downloadLiveShimmerTranslate;
+        private System.Windows.Shapes.Path _downloadLiveWavePath;
+        private TranslateTransform _downloadLiveWaveTx;
+        private ScaleTransform _downloadLiveWaveScale;
+        private Border _downloadLiveIndetHost;
+        private TranslateTransform _downloadLiveIndetTx;
+        private System.Windows.Shapes.Path _downloadLiveIndetPath;
+        private TranslateTransform _downloadLiveIndetCruiseTx;
         private Border _downloadLivePauseBtn;
         private Border _downloadLiveActionBtn;
         private string _downloadLiveLastIconKey = "";
         private string _downloadLiveTargetId = "";
-        private bool _downloadLiveShimmerActive = false;
+        private bool _downloadLiveWaveActive = false;
         private bool _downloadLiveIndeterminateActive = false;
         private bool _downloadLiveHovered = false;
         private bool _downloadLiveCardShown = false;
@@ -1149,50 +1158,92 @@ namespace FindBrowser
             dlTopDock.Children.Add(dlBtnsPanel);
             dlTopDock.Children.Add(dlTextStack);
 
-            _downloadLiveFillScale = new ScaleTransform(0.0, 1.0);
-            _downloadLiveShimmerTranslate = new TranslateTransform(-80, 0);
-            var shimmerBrush = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0.5),
-                EndPoint = new Point(1, 0.5)
-            };
-            shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.0));
-            shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(115, 255, 255, 255), 0.5));
-            shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0));
-            shimmerBrush.Freeze();
+            _downloadLiveWaveTx = new TranslateTransform(0, 0);
+            _downloadLiveWaveScale = new ScaleTransform(1.0, 1.0, 0, 6.0);
+            var dlWaveTxGroup = new TransformGroup();
+            dlWaveTxGroup.Children.Add(_downloadLiveWaveTx);
+            dlWaveTxGroup.Children.Add(_downloadLiveWaveScale);
 
-            _downloadLiveShimmer = new Border
+            _downloadLiveWavePath = new System.Windows.Shapes.Path
             {
-                Width = 68,
-                Height = 4,
-                CornerRadius = new CornerRadius(2),
-                Background = shimmerBrush,
-                HorizontalAlignment = HorizontalAlignment.Left,
+                Data = GetSquigglyWaveGeometry(),
+                Stroke = GetUiAccentBrush(),
+                StrokeThickness = 2.6,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
                 IsHitTestVisible = false,
-                RenderTransform = _downloadLiveShimmerTranslate,
-                Visibility = Visibility.Collapsed
+                RenderTransform = dlWaveTxGroup
             };
 
             _downloadLiveFill = new Border
             {
-                Height = 4,
-                CornerRadius = new CornerRadius(2),
-                Background = Palette.Ink,
+                Height = 2.8,
+                CornerRadius = new CornerRadius(1.4),
+                Background = GetUiAccentBrush(),
+                VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                RenderTransformOrigin = new Point(0, 0.5),
-                RenderTransform = _downloadLiveFillScale
+                Visibility = Visibility.Collapsed
             };
 
-            var dlTrackGrid = new Grid { Height = 4, ClipToBounds = true };
-            dlTrackGrid.Children.Add(_downloadLiveFill);
-            dlTrackGrid.Children.Add(_downloadLiveShimmer);
+            var dlClipGrid = new Grid { Height = 12, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
+            dlClipGrid.Children.Add(_downloadLiveFill);
+            dlClipGrid.Children.Add(new Canvas { Height = 12, ClipToBounds = false, Children = { _downloadLiveWavePath } });
+
+            _downloadLiveClipHost = new Border
+            {
+                Height = 12,
+                Width = 0,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipToBounds = true,
+                Child = dlClipGrid
+            };
+
+            _downloadLiveIndetCruiseTx = new TranslateTransform(0, 0);
+            _downloadLiveIndetTx = new TranslateTransform(0, 0);
+            _downloadLiveIndetPath = new System.Windows.Shapes.Path
+            {
+                Data = GetSquigglyWaveGeometry(),
+                Stroke = GetUiAccentBrush(),
+                StrokeThickness = 2.6,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                IsHitTestVisible = false,
+                RenderTransform = _downloadLiveIndetCruiseTx
+            };
+            _downloadLiveIndetHost = new Border
+            {
+                Width = 86,
+                Height = 12,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipToBounds = true,
+                Visibility = Visibility.Collapsed,
+                RenderTransform = _downloadLiveIndetTx,
+                Child = new Canvas { Height = 12, Children = { _downloadLiveIndetPath } }
+            };
+
+            var dlTrackBg = new Border
+            {
+                Height = 2.4,
+                CornerRadius = new CornerRadius(1.2),
+                Background = Palette.Hairline,
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = 0.72
+            };
+
+            var dlTrackGrid = new Grid { Height = 12, ClipToBounds = true };
+            dlTrackGrid.Children.Add(dlTrackBg);
+            dlTrackGrid.Children.Add(_downloadLiveClipHost);
+            dlTrackGrid.Children.Add(_downloadLiveIndetHost);
 
             _downloadLiveTrack = new Border
             {
-                Height = 4,
-                CornerRadius = new CornerRadius(2),
-                Background = Palette.Hairline,
-                Margin = new Thickness(0, 8, 0, 0),
+                Height = 12,
+                Background = Brushes.Transparent,
+                Margin = new Thickness(0, 6, 0, 0),
                 ClipToBounds = true,
                 Child = dlTrackGrid
             };
@@ -2412,14 +2463,15 @@ namespace FindBrowser
             DockPanel.SetDock(headerDock, Dock.Top);
             dock.Children.Add(headerDock);
 
-            var scroll = new ScrollViewer
+            _drawerScroll = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
+            ApplyThemedScrollBarStyle(_drawerScroll);
             _drawerContent = new StackPanel { Orientation = Orientation.Vertical };
-            scroll.Content = _drawerContent;
-            dock.Children.Add(scroll);
+            _drawerScroll.Content = _drawerContent;
+            dock.Children.Add(_drawerScroll);
 
             _drawerCard.Child = dock;
             _drawerOverlay.Children.Add(_drawerCard);
@@ -2441,6 +2493,7 @@ namespace FindBrowser
             if (_drawerPopup == null) return;
             if (open)
             {
+                ApplyThemedScrollBarStyle(_drawerScroll);
                 _drawerCard.Background = Palette.CardSurface;
                 _drawerCard.BorderBrush = Palette.Hairline;
                 _drawerTitle.Foreground = Palette.Ink;
@@ -4821,7 +4874,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Find";
-            const string currentVersion = "0.0061";
+            const string currentVersion = "0.0062";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5967,6 +6020,8 @@ namespace FindBrowser
             if (_pinsDividerLine != null) _pinsDividerLine.Background = Palette.Hairline;
             if (_foldersDividerLine != null) _foldersDividerLine.Background = Palette.Hairline;
             RefreshSidebarFolders();
+            ApplyThemedScrollBarStyle(this);
+            if (_drawerScroll != null) ApplyThemedScrollBarStyle(_drawerScroll);
             if (_downloadLiveCard != null)
             {
                 _downloadLiveCard.Background = Palette.Ground;
@@ -5974,10 +6029,11 @@ namespace FindBrowser
                 _downloadLiveName.Foreground = Palette.Ink;
                 _downloadLiveMeta.Foreground = Palette.Muted;
                 _downloadLiveSpeed.Foreground = Palette.Ink;
-                _downloadLiveTrack.Background = Palette.Hairline;
                 _downloadLiveCountBadge.Background = Palette.FrameWash;
                 _downloadLiveCountText.Foreground = Palette.Ink;
                 _downloadLiveIconBadge.Background = Palette.FrameWash;
+                if (_downloadLiveWavePath != null) _downloadLiveWavePath.Stroke = GetUiAccentBrush();
+                if (_downloadLiveIndetPath != null) _downloadLiveIndetPath.Stroke = GetUiAccentBrush();
                 RetintChromeButton(_downloadLivePauseBtn, Palette.FrameMuted);
                 RetintChromeButton(_downloadLiveActionBtn, Palette.FrameMuted);
                 _downloadLiveLastIconKey = "";
@@ -6664,6 +6720,223 @@ namespace FindBrowser
             return btn;
         }
 
+        private static Geometry _cachedSquigglyWave;
+        private const double WavePeriod = 18.0;
+        private const double WaveAmp = 3.2;
+
+        private static Geometry GetSquigglyWaveGeometry()
+        {
+            if (_cachedSquigglyWave != null) return _cachedSquigglyWave;
+            var sg = new StreamGeometry();
+            using (var ctx = sg.Open())
+            {
+                const int periods = 34;
+                const int segsPerPeriod = 12;
+                double midY = 6.0;
+                ctx.BeginFigure(new Point(0, midY), false, false);
+                var pts = new List<Point>(periods * segsPerPeriod);
+                for (int i = 1; i <= periods * segsPerPeriod; i++)
+                {
+                    double x = (i / (double)segsPerPeriod) * WavePeriod;
+                    double y = midY + Math.Sin((i / (double)segsPerPeriod) * Math.PI * 2.0) * WaveAmp;
+                    pts.Add(new Point(x, y));
+                }
+                ctx.PolyLineTo(pts, true, true);
+            }
+            sg.Freeze();
+            _cachedSquigglyWave = sg;
+            return sg;
+        }
+
+        private static Brush GetUiAccentBrush()
+        {
+            try
+            {
+                var sp = (Store.Spaces != null && Store.Prefs != null)
+                    ? Store.Spaces.FirstOrDefault(s => string.Equals(s.Id, Store.Prefs.ActiveSpaceId, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                Color c1, c2;
+                bool isGrad;
+                if (sp != null && TryGetSpaceColorSpec(sp.ColorKey, out c1, out c2, out isGrad))
+                {
+                    Color la = Palette.IsDark ? LiftAccentForDark(c1) : c1;
+                    Color lb = Palette.IsDark ? LiftAccentForDark(c2) : c2;
+                    if (isGrad)
+                    {
+                        var gb = new LinearGradientBrush(la, lb, 0.0);
+                        gb.Freeze();
+                        return gb;
+                    }
+                    var sb = new SolidColorBrush(la);
+                    sb.Freeze();
+                    return sb;
+                }
+
+                string ht = Store.Prefs != null && !string.IsNullOrEmpty(Store.Prefs.HomeThemeId) ? Store.Prefs.HomeThemeId : "off";
+                string tuning = Store.Prefs != null ? (Store.Prefs.HomeTuningJson ?? "") : "";
+                if (ht == "solid")
+                {
+                    Color raw = ParseHexColor(ExtractJsonValue(tuning, "solid"), Palette.Ink.Color);
+                    var sb = new SolidColorBrush(Palette.IsDark ? LiftAccentForDark(raw) : raw);
+                    sb.Freeze();
+                    return sb;
+                }
+                if (ht == "gradient")
+                {
+                    Color rawA = ParseHexColor(ExtractJsonValue(tuning, "gradientA"), Palette.Ink.Color);
+                    Color rawB = ParseHexColor(ExtractJsonValue(tuning, "gradientB"), Palette.Ink.Color);
+                    Color la = Palette.IsDark ? LiftAccentForDark(rawA) : rawA;
+                    Color lb = Palette.IsDark ? LiftAccentForDark(rawB) : rawB;
+                    var gb = new LinearGradientBrush(la, lb, 0.0);
+                    gb.Freeze();
+                    return gb;
+                }
+            }
+            catch { }
+            return Palette.Ink;
+        }
+
+        private static Color LiftAccentForDark(Color c)
+        {
+            double lum = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B;
+            if (lum >= 135) return c;
+            double mix = lum < 55 ? 0.58 : 0.36;
+            byte r = (byte)Math.Min(255, Math.Round(c.R + (245 - c.R) * mix));
+            byte g = (byte)Math.Min(255, Math.Round(c.G + (245 - c.G) * mix));
+            byte b = (byte)Math.Min(255, Math.Round(c.B + (245 - c.B) * mix));
+            return Color.FromRgb(r, g, b);
+        }
+
+        private static void ApplyThemedScrollBarStyle(FrameworkElement target)
+        {
+            if (target == null) return;
+            try
+            {
+                string thumbHex = Palette.IsDark ? "#38FFFFFF" : "#3814181F";
+                string thumbHoverHex = Palette.IsDark ? "#64FFFFFF" : "#6414181F";
+                string thumbDragHex = Palette.IsDark ? "#88FFFFFF" : "#8814181F";
+                string xaml =
+                    "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                    "       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
+                    "       TargetType='{x:Type ScrollBar}'>" +
+                    "  <Setter Property='SnapsToDevicePixels' Value='True'/>" +
+                    "  <Setter Property='OverridesDefaultStyle' Value='True'/>" +
+                    "  <Setter Property='Background' Value='Transparent'/>" +
+                    "  <Setter Property='Width' Value='9'/>" +
+                    "  <Setter Property='MinWidth' Value='9'/>" +
+                    "  <Setter Property='Template'>" +
+                    "    <Setter.Value>" +
+                    "      <ControlTemplate TargetType='{x:Type ScrollBar}'>" +
+                    "        <Grid Background='Transparent' Width='9'>" +
+                    "          <Track x:Name='PART_Track' IsDirectionReversed='True' Focusable='False'>" +
+                    "            <Track.DecreaseRepeatButton>" +
+                    "              <RepeatButton Command='ScrollBar.PageUpCommand' Opacity='0' Focusable='False' IsTabStop='False'/>" +
+                    "            </Track.DecreaseRepeatButton>" +
+                    "            <Track.IncreaseRepeatButton>" +
+                    "              <RepeatButton Command='ScrollBar.PageDownCommand' Opacity='0' Focusable='False' IsTabStop='False'/>" +
+                    "            </Track.IncreaseRepeatButton>" +
+                    "            <Track.Thumb>" +
+                    "              <Thumb Margin='2,4,2,4'>" +
+                    "                <Thumb.Template>" +
+                    "                  <ControlTemplate TargetType='{x:Type Thumb}'>" +
+                    "                    <Border x:Name='thumbBd' CornerRadius='3' Background='" + thumbHex + "'/>" +
+                    "                    <ControlTemplate.Triggers>" +
+                    "                      <Trigger Property='IsMouseOver' Value='True'>" +
+                    "                        <Setter TargetName='thumbBd' Property='Background' Value='" + thumbHoverHex + "'/>" +
+                    "                      </Trigger>" +
+                    "                      <Trigger Property='IsDragging' Value='True'>" +
+                    "                        <Setter TargetName='thumbBd' Property='Background' Value='" + thumbDragHex + "'/>" +
+                    "                      </Trigger>" +
+                    "                    </ControlTemplate.Triggers>" +
+                    "                  </ControlTemplate>" +
+                    "                </Thumb.Template>" +
+                    "              </Thumb>" +
+                    "            </Track.Thumb>" +
+                    "          </Track>" +
+                    "        </Grid>" +
+                    "      </ControlTemplate>" +
+                    "    </Setter.Value>" +
+                    "  </Setter>" +
+                    "</Style>";
+                var style = (Style)System.Windows.Markup.XamlReader.Parse(xaml);
+                target.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = style;
+            }
+            catch { }
+        }
+
+        private static void StartWaveCruise(TranslateTransform tx, ScaleTransform sc)
+        {
+            if (sc != null)
+            {
+                sc.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                if (Store.Prefs != null && Store.Prefs.ReduceAnimations)
+                    sc.ScaleY = 1.0;
+                else
+                    sc.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
+            if (tx == null) return;
+            if (Store.Prefs != null && Store.Prefs.ReduceAnimations)
+            {
+                tx.BeginAnimation(TranslateTransform.XProperty, null);
+                tx.X = 0;
+                return;
+            }
+            var anim = new DoubleAnimation(0, -WavePeriod, TimeSpan.FromMilliseconds(580))
+            {
+                RepeatBehavior = RepeatBehavior.Forever
+            };
+            tx.BeginAnimation(TranslateTransform.XProperty, anim);
+        }
+
+        private static void StopWaveCruise(TranslateTransform tx, ScaleTransform sc)
+        {
+            if (tx != null) tx.BeginAnimation(TranslateTransform.XProperty, null);
+            if (sc != null)
+            {
+                if (Store.Prefs != null && Store.Prefs.ReduceAnimations)
+                {
+                    sc.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                    sc.ScaleY = 0.0;
+                }
+                else
+                {
+                    sc.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                }
+            }
+        }
+
+        private static void StartIndetWave(Border host, TranslateTransform hostTx, TranslateTransform cruiseTx, double trackW)
+        {
+            if (host == null || hostTx == null) return;
+            host.Visibility = Visibility.Visible;
+            double endX = Math.Max(80, trackW - host.Width + 4);
+            if (Store.Prefs != null && Store.Prefs.ReduceAnimations)
+            {
+                hostTx.BeginAnimation(TranslateTransform.XProperty, null);
+                hostTx.X = endX * 0.35;
+                if (cruiseTx != null) cruiseTx.BeginAnimation(TranslateTransform.XProperty, null);
+                return;
+            }
+            var glide = new DoubleAnimation(-4, endX, TimeSpan.FromMilliseconds(1050))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+            };
+            hostTx.BeginAnimation(TranslateTransform.XProperty, glide);
+            if (cruiseTx != null)
+            {
+                cruiseTx.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, -WavePeriod, TimeSpan.FromMilliseconds(560)) { RepeatBehavior = RepeatBehavior.Forever });
+            }
+        }
+
+        private static void StopIndetWave(Border host, TranslateTransform hostTx, TranslateTransform cruiseTx)
+        {
+            if (hostTx != null) hostTx.BeginAnimation(TranslateTransform.XProperty, null);
+            if (cruiseTx != null) cruiseTx.BeginAnimation(TranslateTransform.XProperty, null);
+            if (host != null) host.Visibility = Visibility.Collapsed;
+        }
+
         private static void StartShimmerAnimation(Border shimmer, TranslateTransform tx, double trackW)
         {
             if (shimmer == null || tx == null) return;
@@ -6758,8 +7031,9 @@ namespace FindBrowser
                 {
                     _downloadLiveCard.Visibility = Visibility.Collapsed;
                     _downloadLiveCardShown = false;
-                    StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
-                    _downloadLiveShimmerActive = false;
+                    StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
+                    StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
+                    _downloadLiveWaveActive = false;
                     _downloadLiveIndeterminateActive = false;
                     return;
                 }
@@ -6772,8 +7046,9 @@ namespace FindBrowser
                     {
                         _downloadLiveCard.Visibility = Visibility.Collapsed;
                         _downloadLiveCardShown = false;
-                        StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
-                        _downloadLiveShimmerActive = false;
+                        StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
+                        StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
+                        _downloadLiveWaveActive = false;
                         _downloadLiveIndeterminateActive = false;
                     }
                 };
@@ -6803,8 +7078,9 @@ namespace FindBrowser
                     _downloadLiveCard.Visibility = Visibility.Collapsed;
                     _downloadLiveCardShown = false;
                 }
-                StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
-                _downloadLiveShimmerActive = false;
+                StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
+                StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
+                _downloadLiveWaveActive = false;
                 _downloadLiveIndeterminateActive = false;
                 return;
             }
@@ -6836,10 +7112,14 @@ namespace FindBrowser
             if (_downloadLiveLastIconKey != iconKey)
             {
                 _downloadLiveLastIconKey = iconKey;
-                Brush iconColor = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : Palette.Ink));
+                Brush uiAccent = GetUiAccentBrush();
+                Brush iconColor = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : uiAccent));
                 string iconPath = isDone ? VectorIcons.CheckPath : (isPaused ? VectorIcons.PausePath : (isFailed ? VectorIcons.AlertPath : VectorIcons.ArrowDownSmallPath));
                 _downloadLiveIconHost.Content = VectorIcons.Draw(iconPath, iconColor, 13, 1.7);
-                _downloadLiveFill.Background = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : Palette.Ink));
+                Brush barBrush = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : uiAccent));
+                _downloadLiveFill.Background = barBrush;
+                if (_downloadLiveWavePath != null) _downloadLiveWavePath.Stroke = barBrush;
+                if (_downloadLiveIndetPath != null) _downloadLiveIndetPath.Stroke = barBrush;
 
                 Color tint = isDone
                     ? (Palette.IsDark ? Color.FromArgb(36, 74, 222, 128) : Color.FromArgb(28, 18, 128, 61))
@@ -6914,8 +7194,8 @@ namespace FindBrowser
                 _downloadLiveCardShown = true;
                 _downloadLiveCard.Visibility = Visibility.Visible;
                 _downloadLiveVisualFrac = 0.0;
-                _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                _downloadLiveFillScale.ScaleX = 0.0;
+                _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
+                _downloadLiveClipHost.Width = 0;
                 if (reduce)
                 {
                     _downloadLiveCard.BeginAnimation(OpacityProperty, null);
@@ -6941,52 +7221,66 @@ namespace FindBrowser
             double trackW = _downloadLiveTrack.ActualWidth > 24 ? _downloadLiveTrack.ActualWidth : 196.0;
             if (isIndeterminate)
             {
+                _downloadLiveClipHost.Visibility = Visibility.Collapsed;
                 if (!_downloadLiveIndeterminateActive || isNewTarget)
                 {
                     _downloadLiveIndeterminateActive = true;
-                    _downloadLiveShimmerActive = false;
-                    StartIndeterminateAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate, _downloadLiveFillScale, trackW);
+                    _downloadLiveWaveActive = false;
+                    StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
+                    StartIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx, trackW);
                 }
             }
             else
             {
+                _downloadLiveClipHost.Visibility = Visibility.Visible;
                 if (_downloadLiveIndeterminateActive)
                 {
                     _downloadLiveIndeterminateActive = false;
-                    StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                    StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
                 }
                 if (isNewTarget)
                 {
                     _downloadLiveVisualFrac = 0.0;
-                    _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                    _downloadLiveFillScale.ScaleX = 0.0;
+                    _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
+                    _downloadLiveClipHost.Width = 0;
                 }
-                if (Math.Abs(frac - _downloadLiveVisualFrac) > 0.001 || isDone)
+                double targetW = Math.Max(isActive && frac > 0 ? 6 : 0, trackW * frac);
+                if (Math.Abs(frac - _downloadLiveVisualFrac) > 0.001 || isDone || isNewTarget)
                 {
                     _downloadLiveVisualFrac = frac;
                     if (reduce)
                     {
-                        _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                        _downloadLiveFillScale.ScaleX = frac;
+                        _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
+                        _downloadLiveClipHost.Width = targetW;
                     }
                     else
                     {
-                        var barAnim = new DoubleAnimation(frac, TimeSpan.FromMilliseconds(isDone ? 220 : 190))
+                        var barAnim = new DoubleAnimation(targetW, TimeSpan.FromMilliseconds(isDone ? 220 : 190))
                         {
                             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                         };
-                        _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, barAnim);
+                        _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, barAnim);
                     }
                 }
-                if (isActive && !_downloadLiveShimmerActive)
+                if (isActive)
                 {
-                    _downloadLiveShimmerActive = true;
-                    StartShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate, trackW);
+                    _downloadLiveWavePath.Visibility = Visibility.Visible;
+                    _downloadLiveFill.Visibility = Visibility.Collapsed;
+                    if (!_downloadLiveWaveActive)
+                    {
+                        _downloadLiveWaveActive = true;
+                        StartWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
+                    }
                 }
-                else if (!isActive && _downloadLiveShimmerActive)
+                else
                 {
-                    _downloadLiveShimmerActive = false;
-                    StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                    _downloadLiveFill.Visibility = Visibility.Visible;
+                    if (_downloadLiveWaveActive)
+                    {
+                        _downloadLiveWaveActive = false;
+                        StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
+                    }
+                    _downloadLiveWavePath.Visibility = Visibility.Collapsed;
                 }
             }
 
@@ -12032,46 +12326,60 @@ namespace FindBrowser
                     }
                 }
 
-                if (r.Track != null && r.FillScale != null)
+                if (r.Track != null && r.ClipHost != null)
                 {
                     double trackW = r.Track.ActualWidth > 24 ? r.Track.ActualWidth : 240.0;
                     if (isIndet)
                     {
+                        r.ClipHost.Visibility = Visibility.Collapsed;
                         if (!r.IndeterminateRunning)
                         {
                             r.IndeterminateRunning = true;
-                            r.ShimmerRunning = false;
-                            StartIndeterminateAnimation(r.Shimmer, r.ShimmerTranslate, r.FillScale, trackW);
+                            r.WaveRunning = false;
+                            StopWaveCruise(r.WaveTx, r.WaveScale);
+                            StartIndetWave(r.IndetWaveHost, r.IndetWaveTx, r.IndetWaveCruiseTx, trackW);
                         }
                     }
                     else
                     {
+                        r.ClipHost.Visibility = Visibility.Visible;
                         if (r.IndeterminateRunning)
                         {
                             r.IndeterminateRunning = false;
-                            StopShimmerAnimation(r.Shimmer, r.ShimmerTranslate);
+                            StopIndetWave(r.IndetWaveHost, r.IndetWaveTx, r.IndetWaveCruiseTx);
                         }
+                        double targetW = Math.Max(isActive && frac > 0 ? 6 : 0, trackW * frac);
                         if (reduce)
                         {
-                            r.FillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                            r.FillScale.ScaleX = frac;
+                            r.ClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
+                            r.ClipHost.Width = targetW;
                         }
                         else
                         {
-                            r.FillScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(frac, TimeSpan.FromMilliseconds(185))
+                            r.ClipHost.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(targetW, TimeSpan.FromMilliseconds(185))
                             {
                                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                             });
                         }
-                        if (isActive && !r.ShimmerRunning)
+                        if (isActive)
                         {
-                            r.ShimmerRunning = true;
-                            StartShimmerAnimation(r.Shimmer, r.ShimmerTranslate, trackW);
+                            if (r.WavePath != null) r.WavePath.Visibility = Visibility.Visible;
+                            if (r.Fill != null) r.Fill.Visibility = Visibility.Collapsed;
+                            if (!r.WaveRunning)
+                            {
+                                r.WaveRunning = true;
+                                StartWaveCruise(r.WaveTx, r.WaveScale);
+                            }
                         }
-                        else if (!isActive && r.ShimmerRunning)
+                        else
                         {
-                            r.ShimmerRunning = false;
-                            StopShimmerAnimation(r.Shimmer, r.ShimmerTranslate);
+                            if (r.Fill != null) r.Fill.Visibility = Visibility.Visible;
+                            if (r.WaveRunning)
+                            {
+                                r.WaveRunning = false;
+                                StopWaveCruise(r.WaveTx, r.WaveScale);
+                            }
+                            if (r.WavePath != null) r.WavePath.Visibility = Visibility.Collapsed;
                         }
                     }
                 }
@@ -12277,44 +12585,91 @@ namespace FindBrowser
                     });
                     body.Children.Add(topLine);
 
-                    // Animated GPU-composited progress bar
-                    var fillScale = new ScaleTransform(cap.TotalBytes > 0 ? Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes)) : 0.0, 1.0);
-                    var shimmerTx = new TranslateTransform(-80, 0);
-                    var shimmerBrush = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
-                    shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.0));
-                    shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(115, 255, 255, 255), 0.5));
-                    shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0));
-                    shimmerBrush.Freeze();
+                    // Animated squiggly wave progress bar (matches Appearance UI color)
+                    Brush rowBarBrush = isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : GetUiAccentBrush());
+                    var waveTx = new TranslateTransform(0, 0);
+                    var waveScale = new ScaleTransform(1.0, isActive ? 1.0 : 0.0, 0, 6.0);
+                    var waveTxGroup = new TransformGroup();
+                    waveTxGroup.Children.Add(waveTx);
+                    waveTxGroup.Children.Add(waveScale);
 
-                    var shimmer = new Border
+                    var wavePath = new System.Windows.Shapes.Path
                     {
-                        Width = 74,
-                        Height = 4,
-                        CornerRadius = new CornerRadius(2),
-                        Background = shimmerBrush,
-                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Data = GetSquigglyWaveGeometry(),
+                        Stroke = rowBarBrush,
+                        StrokeThickness = 2.6,
+                        StrokeStartLineCap = PenLineCap.Round,
+                        StrokeEndLineCap = PenLineCap.Round,
+                        StrokeLineJoin = PenLineJoin.Round,
                         IsHitTestVisible = false,
-                        RenderTransform = shimmerTx,
-                        Visibility = Visibility.Collapsed
+                        Visibility = isActive ? Visibility.Visible : Visibility.Collapsed,
+                        RenderTransform = waveTxGroup
                     };
                     var fill = new Border
                     {
-                        Height = 4,
-                        CornerRadius = new CornerRadius(2),
-                        Background = isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : accent),
+                        Height = 3.0,
+                        CornerRadius = new CornerRadius(1.5),
+                        Background = rowBarBrush,
+                        VerticalAlignment = VerticalAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Stretch,
-                        RenderTransformOrigin = new Point(0, 0.5),
-                        RenderTransform = fillScale
+                        Visibility = isActive ? Visibility.Collapsed : Visibility.Visible
                     };
-                    var trackGrid = new Grid { Height = 4, ClipToBounds = true };
-                    trackGrid.Children.Add(fill);
-                    trackGrid.Children.Add(shimmer);
+                    var clipGrid = new Grid { Height = 12, ClipToBounds = true };
+                    clipGrid.Children.Add(fill);
+                    clipGrid.Children.Add(new Canvas { Height = 12, Children = { wavePath } });
+                    double initFrac = cap.TotalBytes > 0 ? Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes)) : 0.0;
+                    var clipHost = new Border
+                    {
+                        Height = 12,
+                        Width = 240.0 * initFrac,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        ClipToBounds = true,
+                        Child = clipGrid
+                    };
+
+                    var indetCruiseTx = new TranslateTransform(0, 0);
+                    var indetTx = new TranslateTransform(0, 0);
+                    var indetPath = new System.Windows.Shapes.Path
+                    {
+                        Data = GetSquigglyWaveGeometry(),
+                        Stroke = rowBarBrush,
+                        StrokeThickness = 2.6,
+                        StrokeStartLineCap = PenLineCap.Round,
+                        StrokeEndLineCap = PenLineCap.Round,
+                        StrokeLineJoin = PenLineJoin.Round,
+                        IsHitTestVisible = false,
+                        RenderTransform = indetCruiseTx
+                    };
+                    var indetHost = new Border
+                    {
+                        Width = 96,
+                        Height = 12,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        ClipToBounds = true,
+                        Visibility = Visibility.Collapsed,
+                        RenderTransform = indetTx,
+                        Child = new Canvas { Height = 12, Children = { indetPath } }
+                    };
+
+                    var trackBg = new Border
+                    {
+                        Height = 2.4,
+                        CornerRadius = new CornerRadius(1.2),
+                        Background = Palette.Hairline,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Opacity = 0.72
+                    };
+                    var trackGrid = new Grid { Height = 12, ClipToBounds = true };
+                    trackGrid.Children.Add(trackBg);
+                    trackGrid.Children.Add(clipHost);
+                    trackGrid.Children.Add(indetHost);
                     var track = new Border
                     {
-                        Height = 4,
-                        CornerRadius = new CornerRadius(2),
-                        Background = Palette.Hairline,
-                        Margin = new Thickness(0, 7, 0, 5),
+                        Height = 12,
+                        Background = Brushes.Transparent,
+                        Margin = new Thickness(0, 6, 0, 4),
                         ClipToBounds = true,
                         Child = trackGrid
                     };
@@ -12347,10 +12702,15 @@ namespace FindBrowser
                     {
                         Record = cap,
                         Track = track,
+                        ClipHost = clipHost,
                         Fill = fill,
-                        FillScale = fillScale,
-                        Shimmer = shimmer,
-                        ShimmerTranslate = shimmerTx,
+                        WavePath = wavePath,
+                        WaveTx = waveTx,
+                        WaveScale = waveScale,
+                        IndetWaveHost = indetHost,
+                        IndetWaveTx = indetTx,
+                        IndetWavePath = indetPath,
+                        IndetWaveCruiseTx = indetCruiseTx,
                         PercentText = pctText,
                         MetaText = metaText
                     };
@@ -12359,12 +12719,12 @@ namespace FindBrowser
                     if (isIndet)
                     {
                         rRef.IndeterminateRunning = true;
-                        StartIndeterminateAnimation(shimmer, shimmerTx, fillScale, 250);
+                        StartIndetWave(indetHost, indetTx, indetCruiseTx, 250);
                     }
                     else if (isActive)
                     {
-                        rRef.ShimmerRunning = true;
-                        StartShimmerAnimation(shimmer, shimmerTx, 250);
+                        rRef.WaveRunning = true;
+                        StartWaveCruise(waveTx, waveScale);
                     }
 
                     Grid.SetColumn(body, 1);
