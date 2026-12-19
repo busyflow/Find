@@ -27,6 +27,14 @@ namespace FindBrowser
         public const string HomePath = "M 2.2,7.8 L 8,2.6 L 13.8,7.8 M 4,6.4 L 4,13.4 L 12,13.4 L 12,6.4 M 6.6,13.4 L 6.6,9.8 L 9.4,9.8 L 9.4,13.4";
         public const string EyeOffPath = "M 2.2,8 C 3.8,5 5.8,3.8 8,3.8 C 10.2,3.8 12.2,5 13.8,8 C 12.2,11 10.2,12.2 8,12.2 C 5.8,12.2 3.8,11 2.2,8 Z M 3,3 L 13,13";
         public const string DownloadsPath = "M 8,2.8 L 8,10.2 M 5,7.4 L 8,10.5 L 11,7.4 M 3,13 L 13,13";
+        public const string PausePath = "M 5.6,3.4 L 5.6,12.6 M 10.4,3.4 L 10.4,12.6";
+        public const string PlayPath = "M 5.2,3.4 L 12.6,8 L 5.2,12.6 Z";
+        public const string FileDocPath = "M 4.2,2.4 L 9.4,2.4 L 12.2,5.2 L 12.2,13.6 L 4.2,13.6 Z M 9.2,2.4 L 9.2,5.4 L 12.2,5.4";
+        public const string AlertPath = "M 8,2.6 L 13.8,13.2 L 2.2,13.2 Z M 8,6.6 L 8,9.8 M 8,11.4 L 8,11.6";
+        public const string CopyLinkPath = "M 6.2,9.8 L 9.8,6.2 M 5.2,7.2 L 3.8,8.6 A 2.4,2.4 0 0 0 7.2,12 L 8.6,10.6 M 7.4,5.4 L 8.8,4 A 2.4,2.4 0 0 1 12.2,7.4 L 10.8,8.8";
+        public const string TrashPath = "M 3,4.6 L 13,4.6 M 6,4.6 L 6,3 L 10,3 L 10,4.6 M 4.4,4.6 L 5,13.2 L 11,13.2 L 11.6,4.6 M 6.8,7 L 6.8,11 M 9.2,7 L 9.2,11";
+        public const string ExternalOpenPath = "M 6.2,3.2 L 3.2,3.2 L 3.2,12.8 L 12.8,12.8 L 12.8,9.8 M 8.6,3.2 L 12.8,3.2 L 12.8,7.4 M 12.5,3.5 L 7.2,8.8";
+        public const string ArrowDownSmallPath = "M 8,2.8 L 8,12.4 M 4.5,8.9 L 8,12.4 L 11.5,8.9";
         public const string ChevronUpPath = "M 3.6,10.2 L 8,5.8 L 12.4,10.2";
         public const string ChevronDownPath = "M 3.6,5.8 L 8,10.2 L 12.4,5.8";
         public const string CheckPath = "M 3.2,8.4 L 6.4,11.6 L 12.8,4.6";

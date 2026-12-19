@@ -27,11 +27,40 @@ namespace FindBrowser
         public string SourceUrl { get; set; }
         public string Host { get; set; }
         public string State { get; set; }
+        public string InterruptReason { get; set; }
         public long ReceivedBytes { get; set; }
         public long TotalBytes { get; set; }
         public long TimestampTicks { get; set; }
         [System.Web.Script.Serialization.ScriptIgnore]
         public CoreWebView2DownloadOperation Operation { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public double SpeedBps { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public long LastSampleBytes { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public long LastSampleTicks { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public int EtaSeconds { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public bool CanResume { get; set; }
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public bool IsCanceled { get; set; }
+    }
+
+    internal class DownloadRowRef
+    {
+        public DownloadRecord Record;
+        public Border Track;
+        public Border Fill;
+        public ScaleTransform FillScale;
+        public Border Shimmer;
+        public TranslateTransform ShimmerTranslate;
+        public TextBlock PercentText;
+        public TextBlock MetaText;
+        public TextBlock StateBadgeText;
+        public Border StateBadge;
+        public bool ShimmerRunning;
+        public bool IndeterminateRunning;
     }
 
     public class MainWindow : Window
@@ -42,13 +71,34 @@ namespace FindBrowser
         private static bool _downloadsLoaded = false;
         private static DateTime _lastDownloadNotifyUtc = DateTime.MinValue;
         private bool _isDownloadsDrawerOpen = false;
+        private DispatcherTimer _downloadPollTimer;
+        private string _lastDownloadsStructureSig = "";
+        private readonly Dictionary<string, DownloadRowRef> _activeDlRowRefs = new Dictionary<string, DownloadRowRef>();
+
         private Border _downloadLiveCard;
         private TranslateTransform _downloadLiveTranslate;
-        private TextBlock _downloadLiveIcon;
+        private ScaleTransform _downloadLiveScale;
+        private Border _downloadLiveIconBadge;
+        private ContentControl _downloadLiveIconHost;
         private TextBlock _downloadLiveName;
+        private Border _downloadLiveCountBadge;
+        private TextBlock _downloadLiveCountText;
         private TextBlock _downloadLiveMeta;
+        private TextBlock _downloadLiveSpeed;
         private Border _downloadLiveTrack;
         private Border _downloadLiveFill;
+        private ScaleTransform _downloadLiveFillScale;
+        private Border _downloadLiveShimmer;
+        private TranslateTransform _downloadLiveShimmerTranslate;
+        private Border _downloadLivePauseBtn;
+        private Border _downloadLiveActionBtn;
+        private string _downloadLiveLastIconKey = "";
+        private string _downloadLiveTargetId = "";
+        private bool _downloadLiveShimmerActive = false;
+        private bool _downloadLiveIndeterminateActive = false;
+        private bool _downloadLiveHovered = false;
+        private bool _downloadLiveCardShown = false;
+        private double _downloadLiveVisualFrac = 0.0;
         private DispatcherTimer _downloadLiveHideTimer;
         private Border _pinsDividerLine;
         private Border _foldersDivider;
@@ -116,14 +166,180 @@ namespace FindBrowser
             catch { }
         }
 
+        private static string FriendlyInterruptReason(CoreWebView2DownloadInterruptReason reason)
+        {
+            switch (reason)
+            {
+                case CoreWebView2DownloadInterruptReason.None: return "";
+                case CoreWebView2DownloadInterruptReason.UserCanceled: return "Canceled";
+                case CoreWebView2DownloadInterruptReason.UserPaused: return "Paused";
+                case CoreWebView2DownloadInterruptReason.NetworkFailed:
+                case CoreWebView2DownloadInterruptReason.NetworkDisconnected:
+                case CoreWebView2DownloadInterruptReason.NetworkTimeout: return "Network dropped";
+                case CoreWebView2DownloadInterruptReason.FileNoSpace: return "Disk full";
+                case CoreWebView2DownloadInterruptReason.FileAccessDenied:
+                case CoreWebView2DownloadInterruptReason.FileSecurityCheckFailed: return "Blocked by Windows";
+                case CoreWebView2DownloadInterruptReason.FileBlockedByPolicy: return "Blocked by policy";
+                case CoreWebView2DownloadInterruptReason.NetworkServerDown:
+                case CoreWebView2DownloadInterruptReason.ServerFailed: return "Server unavailable";
+                case CoreWebView2DownloadInterruptReason.ServerUnauthorized:
+                case CoreWebView2DownloadInterruptReason.ServerForbidden: return "Access denied";
+                default: return "Interrupted";
+            }
+        }
+
+        private static void UpdateDownloadMetrics(DownloadRecord rec, long newBytes, long totalBytes)
+        {
+            long nowTicks = DateTime.UtcNow.Ticks;
+            if (totalBytes > 0) rec.TotalBytes = totalBytes;
+            if (newBytes < 0) newBytes = 0;
+
+            if (rec.LastSampleTicks > 0)
+            {
+                double dtSec = (nowTicks - rec.LastSampleTicks) / (double)TimeSpan.TicksPerSecond;
+                if (dtSec >= 0.14)
+                {
+                    long delta = newBytes - rec.LastSampleBytes;
+                    if (delta >= 0)
+                    {
+                        double instantBps = delta / dtSec;
+                        rec.SpeedBps = rec.SpeedBps <= 0.01
+                            ? instantBps
+                            : (rec.SpeedBps * 0.62 + instantBps * 0.38);
+                    }
+                    rec.LastSampleBytes = newBytes;
+                    rec.LastSampleTicks = nowTicks;
+                }
+            }
+            else
+            {
+                rec.LastSampleBytes = newBytes;
+                rec.LastSampleTicks = nowTicks;
+            }
+
+            rec.ReceivedBytes = newBytes;
+            if (rec.TotalBytes > 0 && rec.SpeedBps > 512)
+            {
+                long rem = Math.Max(0, rec.TotalBytes - rec.ReceivedBytes);
+                double eta = rem / rec.SpeedBps;
+                rec.EtaSeconds = eta > 86400 ? -1 : (int)Math.Ceiling(eta);
+            }
+            else
+            {
+                rec.EtaSeconds = -1;
+            }
+        }
+
+        private static void SyncDownloadRecordState(DownloadRecord rec, bool emitNotify)
+        {
+            if (rec == null || rec.Operation == null) return;
+            CoreWebView2DownloadOperation op = rec.Operation;
+            string prevState = rec.State;
+            long prevBytes = rec.ReceivedBytes;
+            long prevTotal = rec.TotalBytes;
+            try
+            {
+                string rp = op.ResultFilePath;
+                if (!string.IsNullOrEmpty(rp))
+                {
+                    rec.ResultPath = rp;
+                    rec.FileName = Path.GetFileName(rp);
+                }
+            }
+            catch { }
+
+            long received = rec.ReceivedBytes;
+            long total = rec.TotalBytes;
+            CoreWebView2DownloadState st = CoreWebView2DownloadState.InProgress;
+            bool canResume = false;
+            CoreWebView2DownloadInterruptReason reason = CoreWebView2DownloadInterruptReason.None;
+            try
+            {
+                received = op.BytesReceived;
+                total = (long)(op.TotalBytesToReceive ?? 0);
+                st = op.State;
+                canResume = op.CanResume;
+                reason = op.InterruptReason;
+            }
+            catch { }
+
+            rec.CanResume = canResume;
+            UpdateDownloadMetrics(rec, received, total);
+
+            if (st == CoreWebView2DownloadState.Completed)
+            {
+                if (rec.State != "Completed")
+                {
+                    rec.State = "Completed";
+                    rec.InterruptReason = "";
+                    rec.SpeedBps = 0;
+                    rec.EtaSeconds = 0;
+                    if (rec.TotalBytes > 0) rec.ReceivedBytes = rec.TotalBytes;
+                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
+                    rec.Operation = null;
+                    SaveDownloadsHistory();
+                    if (DownloadToastRequested != null) DownloadToastRequested("Saved " + rec.FileName);
+                    emitNotify = true;
+                }
+            }
+            else if (st == CoreWebView2DownloadState.Interrupted)
+            {
+                if (reason == CoreWebView2DownloadInterruptReason.UserPaused || canResume && rec.State == "Paused")
+                {
+                    rec.State = "Paused";
+                    rec.SpeedBps = 0;
+                    rec.EtaSeconds = -1;
+                    rec.InterruptReason = "Paused";
+                }
+                else if (rec.IsCanceled || reason == CoreWebView2DownloadInterruptReason.UserCanceled)
+                {
+                    rec.State = "Canceled";
+                    rec.SpeedBps = 0;
+                    rec.EtaSeconds = -1;
+                    rec.InterruptReason = "Canceled";
+                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
+                    rec.Operation = null;
+                    SaveDownloadsHistory();
+                }
+                else
+                {
+                    rec.State = "Interrupted";
+                    rec.SpeedBps = 0;
+                    rec.EtaSeconds = -1;
+                    rec.InterruptReason = FriendlyInterruptReason(reason);
+                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
+                    if (!canResume) rec.Operation = null;
+                    SaveDownloadsHistory();
+                }
+                if (prevState != rec.State) emitNotify = true;
+            }
+            else
+            {
+                rec.State = "Downloading...";
+                rec.InterruptReason = "";
+                if (prevState != rec.State) emitNotify = true;
+            }
+
+            if (emitNotify || prevBytes != rec.ReceivedBytes || prevTotal != rec.TotalBytes)
+            {
+                if (DownloadsUpdated != null) DownloadsUpdated();
+            }
+        }
+
         public static void RecordDownload(CoreWebView2DownloadOperation op)
         {
             LoadDownloadsHistory();
             string srcUrl = "";
             string host = "";
+            string filePath = "";
+            long initBytes = 0;
+            long initTotal = 0;
             try
             {
                 srcUrl = op.Uri ?? "";
+                filePath = op.ResultFilePath ?? "";
+                initBytes = op.BytesReceived;
+                initTotal = (long)(op.TotalBytesToReceive ?? 0);
                 Uri u;
                 if (Uri.TryCreate(srcUrl, UriKind.Absolute, out u) && !string.IsNullOrEmpty(u.Host))
                 {
@@ -135,68 +351,36 @@ namespace FindBrowser
             var rec = new DownloadRecord
             {
                 Id = Guid.NewGuid().ToString("N"),
-                FileName = Path.GetFileName(op.ResultFilePath),
-                ResultPath = op.ResultFilePath,
+                FileName = Path.GetFileName(filePath),
+                ResultPath = filePath,
                 SourceUrl = srcUrl,
                 Host = host,
                 State = "Downloading...",
-                ReceivedBytes = op.BytesReceived,
-                TotalBytes = (long)(op.TotalBytesToReceive ?? 0),
+                InterruptReason = "",
+                ReceivedBytes = initBytes,
+                TotalBytes = initTotal,
+                LastSampleBytes = initBytes,
+                LastSampleTicks = DateTime.UtcNow.Ticks,
+                EtaSeconds = -1,
                 TimestampTicks = DateTime.UtcNow.Ticks,
                 Operation = op
             };
             Downloads.Insert(0, rec);
+
             op.BytesReceivedChanged += (s, e) =>
             {
-                rec.ReceivedBytes = op.BytesReceived;
-                rec.TotalBytes = (long)(op.TotalBytesToReceive ?? 0);
-                if (op.State == CoreWebView2DownloadState.Completed ||
-                    (rec.TotalBytes > 0 && rec.ReceivedBytes >= rec.TotalBytes && !string.IsNullOrEmpty(rec.ResultPath) && File.Exists(rec.ResultPath)))
-                {
-                    rec.State = "Completed";
-                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
-                    rec.Operation = null;
-                    SaveDownloadsHistory();
-                    if (DownloadsUpdated != null) DownloadsUpdated();
-                    return;
-                }
                 var now = DateTime.UtcNow;
-                if ((now - _lastDownloadNotifyUtc).TotalMilliseconds >= 250)
-                {
-                    _lastDownloadNotifyUtc = now;
-                    if (DownloadsUpdated != null) DownloadsUpdated();
-                }
+                bool throttled = (now - _lastDownloadNotifyUtc).TotalMilliseconds < 95;
+                if (!throttled) _lastDownloadNotifyUtc = now;
+                SyncDownloadRecordState(rec, !throttled);
             };
             op.StateChanged += (s, e) =>
             {
-                string st = op.State.ToString();
-                if (st == "InProgress") rec.State = "Downloading...";
-                else if (st == "Completed")
-                {
-                    rec.State = "Completed";
-                    rec.ReceivedBytes = rec.TotalBytes > 0 ? rec.TotalBytes : op.BytesReceived;
-                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
-                    rec.Operation = null;
-                    SaveDownloadsHistory();
-                    if (DownloadToastRequested != null) DownloadToastRequested("Saved " + rec.FileName);
-                }
-                else
-                {
-                    rec.State = "Interrupted";
-                    rec.TimestampTicks = DateTime.UtcNow.Ticks;
-                    rec.Operation = null;
-                    SaveDownloadsHistory();
-                }
-                if (DownloadsUpdated != null) DownloadsUpdated();
+                SyncDownloadRecordState(rec, true);
             };
-            if (op.State == CoreWebView2DownloadState.Completed)
-            {
-                rec.State = "Completed";
-                rec.TimestampTicks = DateTime.UtcNow.Ticks;
-                rec.Operation = null;
-                SaveDownloadsHistory();
-            }
-            if (DownloadToastRequested != null) DownloadToastRequested("Downloading " + rec.FileName + "…");
+            SyncDownloadRecordState(rec, false);
+            if (rec.State != "Completed" && DownloadToastRequested != null)
+                DownloadToastRequested("Downloading " + rec.FileName);
             if (DownloadsUpdated != null) DownloadsUpdated();
         }
 
@@ -445,11 +629,12 @@ namespace FindBrowser
             DownloadToastRequested += (msg) => Dispatcher.InvokeAsync(() => ShowSpaceToast(msg));
             DownloadsUpdated += () => Dispatcher.InvokeAsync(() =>
             {
+                EnsureDownloadPollTimer();
                 UpdateFooterButtons();
                 UpdateDownloadLiveCard();
                 if (_isDownloadsDrawerOpen && _drawerPopup != null && _drawerPopup.IsOpen)
                 {
-                    RenderDownloadsDrawerContent();
+                    SyncDownloadsDrawerLive();
                 }
             });
 
@@ -840,74 +1025,218 @@ namespace FindBrowser
             };
             footerStack.Children.Add(_mediaPlayerCard);
 
-            // Live Download Progress Card — slides up right above the footer icons when a download starts
-            _downloadLiveTranslate = new TranslateTransform(0, 14);
-            _downloadLiveIcon = new TextBlock
+            // Overhauled Live Download Card — glass-layered, smoothly animated card pinned above the sidebar footer
+            _downloadLiveTranslate = new TranslateTransform(0, 18);
+            _downloadLiveScale = new ScaleTransform(0.97, 0.97);
+            var dlCardTxGroup = new TransformGroup();
+            dlCardTxGroup.Children.Add(_downloadLiveScale);
+            dlCardTxGroup.Children.Add(_downloadLiveTranslate);
+
+            _downloadLiveIconHost = new ContentControl
             {
-                Text = "↓",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Palette.Ink,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
+                Width = 14,
+                Height = 14,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             };
+            _downloadLiveIconBadge = new Border
+            {
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(7),
+                Background = Palette.FrameWash,
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = _downloadLiveIconHost
+            };
+
             _downloadLiveName = new TextBlock
             {
-                FontSize = 12,
-                FontWeight = FontWeights.Medium,
+                FontSize = 11.8,
+                FontWeight = FontWeights.SemiBold,
                 Foreground = Palette.Ink,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            _downloadLiveCountText = new TextBlock
+            {
+                FontSize = 9.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Palette.Ink,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            _downloadLiveCountBadge = new Border
+            {
+                CornerRadius = new CornerRadius(6),
+                Background = Palette.FrameWash,
+                Padding = new Thickness(4.5, 1, 4.5, 1),
+                Margin = new Thickness(5, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed,
+                Child = _downloadLiveCountText
+            };
+
             _downloadLiveMeta = new TextBlock
             {
-                FontSize = 10.5,
+                FontSize = 10.2,
                 Foreground = Palette.Muted,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            _downloadLiveSpeed = new TextBlock
+            {
+                FontSize = 10.2,
+                FontWeight = FontWeights.Medium,
+                Foreground = Palette.Ink,
+                Opacity = 0.85,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(6, 0, 0, 0)
             };
+
+            var dlNameRow = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(_downloadLiveCountBadge, Dock.Right);
+            dlNameRow.Children.Add(_downloadLiveCountBadge);
+            dlNameRow.Children.Add(_downloadLiveName);
+
+            var dlSubRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 1, 0, 0) };
+            DockPanel.SetDock(_downloadLiveSpeed, Dock.Right);
+            dlSubRow.Children.Add(_downloadLiveSpeed);
+            dlSubRow.Children.Add(_downloadLiveMeta);
+
+            var dlTextStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            dlTextStack.Children.Add(dlNameRow);
+            dlTextStack.Children.Add(dlSubRow);
+
+            _downloadLivePauseBtn = CreateMiniDownloadIconBtn(VectorIcons.PausePath, "Pause download", () =>
+            {
+                var rec = Downloads.FirstOrDefault(d => d.Id == _downloadLiveTargetId);
+                if (rec == null || rec.Operation == null) return;
+                ToggleDownloadPause(rec);
+            });
+            _downloadLivePauseBtn.Margin = new Thickness(4, 0, 0, 0);
+
+            _downloadLiveActionBtn = CreateMiniDownloadIconBtn(VectorIcons.CloseSmallPath, "Cancel download", () =>
+            {
+                var rec = Downloads.FirstOrDefault(d => d.Id == _downloadLiveTargetId);
+                if (rec == null) return;
+                if (rec.State == "Completed")
+                {
+                    if (!string.IsNullOrEmpty(rec.ResultPath) && File.Exists(rec.ResultPath))
+                        try { Process.Start("explorer.exe", "/select,\"" + rec.ResultPath + "\""); } catch { }
+                    else
+                        try { Process.Start("explorer.exe", GetEffectiveDownloadsFolder()); } catch { }
+                }
+                else
+                {
+                    CancelDownloadRecord(rec);
+                }
+            });
+            _downloadLiveActionBtn.Margin = new Thickness(2, 0, 0, 0);
+
+            var dlBtnsPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            dlBtnsPanel.Children.Add(_downloadLivePauseBtn);
+            dlBtnsPanel.Children.Add(_downloadLiveActionBtn);
+
             var dlTopDock = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(_downloadLiveIcon, Dock.Left);
-            DockPanel.SetDock(_downloadLiveMeta, Dock.Right);
-            dlTopDock.Children.Add(_downloadLiveIcon);
-            dlTopDock.Children.Add(_downloadLiveMeta);
-            dlTopDock.Children.Add(_downloadLiveName);
+            DockPanel.SetDock(_downloadLiveIconBadge, Dock.Left);
+            DockPanel.SetDock(dlBtnsPanel, Dock.Right);
+            dlTopDock.Children.Add(_downloadLiveIconBadge);
+            dlTopDock.Children.Add(dlBtnsPanel);
+            dlTopDock.Children.Add(dlTextStack);
+
+            _downloadLiveFillScale = new ScaleTransform(0.0, 1.0);
+            _downloadLiveShimmerTranslate = new TranslateTransform(-80, 0);
+            var shimmerBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0.5),
+                EndPoint = new Point(1, 0.5)
+            };
+            shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.0));
+            shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(115, 255, 255, 255), 0.5));
+            shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0));
+            shimmerBrush.Freeze();
+
+            _downloadLiveShimmer = new Border
+            {
+                Width = 68,
+                Height = 4,
+                CornerRadius = new CornerRadius(2),
+                Background = shimmerBrush,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                IsHitTestVisible = false,
+                RenderTransform = _downloadLiveShimmerTranslate,
+                Visibility = Visibility.Collapsed
+            };
 
             _downloadLiveFill = new Border
             {
-                Height = 3.5,
-                Width = 12,
+                Height = 4,
                 CornerRadius = new CornerRadius(2),
                 Background = Palette.Ink,
-                HorizontalAlignment = HorizontalAlignment.Left
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                RenderTransformOrigin = new Point(0, 0.5),
+                RenderTransform = _downloadLiveFillScale
             };
+
+            var dlTrackGrid = new Grid { Height = 4, ClipToBounds = true };
+            dlTrackGrid.Children.Add(_downloadLiveFill);
+            dlTrackGrid.Children.Add(_downloadLiveShimmer);
+
             _downloadLiveTrack = new Border
             {
-                Height = 3.5,
+                Height = 4,
                 CornerRadius = new CornerRadius(2),
                 Background = Palette.Hairline,
-                Margin = new Thickness(0, 7, 0, 0),
+                Margin = new Thickness(0, 8, 0, 0),
                 ClipToBounds = true,
-                Child = _downloadLiveFill
+                Child = dlTrackGrid
             };
+
             var dlCardStack = new StackPanel { Orientation = Orientation.Vertical };
             dlCardStack.Children.Add(dlTopDock);
             dlCardStack.Children.Add(_downloadLiveTrack);
 
             _downloadLiveCard = new Border
             {
-                CornerRadius = new CornerRadius(10),
+                CornerRadius = new CornerRadius(12),
                 Background = Palette.Ground,
                 BorderBrush = Palette.CardEdge,
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(10, 8, 10, 8),
+                Padding = new Thickness(10, 9, 10, 9),
                 Margin = new Thickness(0, 0, 0, 6),
                 Cursor = Cursors.Hand,
                 Opacity = 0,
-                RenderTransform = _downloadLiveTranslate,
+                RenderTransformOrigin = new Point(0.5, 1.0),
+                RenderTransform = dlCardTxGroup,
                 Visibility = Visibility.Collapsed,
                 ToolTip = "Click to open Downloads (Ctrl+J)",
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.Black,
+                    BlurRadius = 14,
+                    ShadowDepth = 3,
+                    Opacity = 0.22
+                },
                 Child = dlCardStack
+            };
+            _downloadLiveCard.MouseEnter += (s, e) =>
+            {
+                _downloadLiveHovered = true;
+                if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
+                _downloadLiveCard.BorderBrush = Palette.InkGhostEdge;
+            };
+            _downloadLiveCard.MouseLeave += (s, e) =>
+            {
+                _downloadLiveHovered = false;
+                _downloadLiveCard.BorderBrush = Palette.CardEdge;
+                var cur = Downloads.FirstOrDefault(d => d.Id == _downloadLiveTargetId);
+                if (cur != null && cur.State == "Completed")
+                    ScheduleDownloadLiveCardHide();
             };
             _downloadLiveCard.MouseLeftButtonUp += (s, e) => { e.Handled = true; ShowDownloadsDrawer(); };
             footerStack.Children.Add(_downloadLiveCard);
@@ -4492,7 +4821,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Find";
-            const string currentVersion = "0.0060";
+            const string currentVersion = "0.0061";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -5641,10 +5970,18 @@ namespace FindBrowser
             if (_downloadLiveCard != null)
             {
                 _downloadLiveCard.Background = Palette.Ground;
-                _downloadLiveCard.BorderBrush = Palette.CardEdge;
+                _downloadLiveCard.BorderBrush = _downloadLiveHovered ? Palette.InkGhostEdge : Palette.CardEdge;
                 _downloadLiveName.Foreground = Palette.Ink;
                 _downloadLiveMeta.Foreground = Palette.Muted;
+                _downloadLiveSpeed.Foreground = Palette.Ink;
                 _downloadLiveTrack.Background = Palette.Hairline;
+                _downloadLiveCountBadge.Background = Palette.FrameWash;
+                _downloadLiveCountText.Foreground = Palette.Ink;
+                _downloadLiveIconBadge.Background = Palette.FrameWash;
+                RetintChromeButton(_downloadLivePauseBtn, Palette.FrameMuted);
+                RetintChromeButton(_downloadLiveActionBtn, Palette.FrameMuted);
+                _downloadLiveLastIconKey = "";
+                UpdateDownloadLiveCard();
             }
         }
 
@@ -6186,63 +6523,477 @@ namespace FindBrowser
             stack.Children.Add(row);
         }
 
+        private void EnsureDownloadPollTimer()
+        {
+            bool hasLive = Downloads.Any(d => d.Operation != null && (d.State == "Downloading..." || d.State == "Paused"));
+            if (hasLive)
+            {
+                if (_downloadPollTimer == null)
+                {
+                    _downloadPollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+                    _downloadPollTimer.Tick += (s, e) =>
+                    {
+                        var live = Downloads.Where(d => d.Operation != null && (d.State == "Downloading..." || d.State == "Paused")).ToList();
+                        if (live.Count == 0)
+                        {
+                            _downloadPollTimer.Stop();
+                            return;
+                        }
+                        foreach (var rec in live)
+                        {
+                            SyncDownloadRecordState(rec, false);
+                        }
+                        UpdateFooterButtons();
+                        UpdateDownloadLiveCard();
+                        if (_isDownloadsDrawerOpen && _drawerPopup != null && _drawerPopup.IsOpen)
+                        {
+                            SyncDownloadsDrawerLive();
+                        }
+                    };
+                }
+                if (!_downloadPollTimer.IsEnabled) _downloadPollTimer.Start();
+            }
+            else if (_downloadPollTimer != null && _downloadPollTimer.IsEnabled)
+            {
+                _downloadPollTimer.Stop();
+            }
+        }
+
+        private static string FormatDownloadSpeed(double bps)
+        {
+            if (bps < 1024) return "";
+            double kb = bps / 1024.0;
+            if (kb < 1024) return kb.ToString("0") + " KB/s";
+            double mb = kb / 1024.0;
+            return mb.ToString("0.0") + " MB/s";
+        }
+
+        private static string FormatDownloadEta(int sec)
+        {
+            if (sec <= 0) return "";
+            if (sec < 60) return sec + "s left";
+            int m = sec / 60;
+            int s = sec % 60;
+            if (m < 60) return m + "m " + s + "s left";
+            int h = m / 60;
+            return h + "h " + (m % 60) + "m left";
+        }
+
+        private static void ToggleDownloadPause(DownloadRecord rec)
+        {
+            if (rec == null || rec.Operation == null) return;
+            try
+            {
+                if (rec.State == "Paused")
+                {
+                    rec.Operation.Resume();
+                    rec.State = "Downloading...";
+                    rec.LastSampleBytes = rec.ReceivedBytes;
+                    rec.LastSampleTicks = DateTime.UtcNow.Ticks;
+                    rec.InterruptReason = "";
+                }
+                else if (rec.State == "Downloading...")
+                {
+                    rec.Operation.Pause();
+                    rec.State = "Paused";
+                    rec.SpeedBps = 0;
+                    rec.EtaSeconds = -1;
+                    rec.InterruptReason = "Paused";
+                }
+            }
+            catch { }
+            if (DownloadsUpdated != null) DownloadsUpdated();
+        }
+
+        private static void CancelDownloadRecord(DownloadRecord rec)
+        {
+            if (rec == null) return;
+            rec.IsCanceled = true;
+            try { if (rec.Operation != null) rec.Operation.Cancel(); } catch { }
+            rec.State = "Canceled";
+            rec.InterruptReason = "Canceled";
+            rec.SpeedBps = 0;
+            rec.EtaSeconds = -1;
+            rec.Operation = null;
+            rec.TimestampTicks = DateTime.UtcNow.Ticks;
+            SaveDownloadsHistory();
+            if (DownloadsUpdated != null) DownloadsUpdated();
+        }
+
+        private void RetryDownloadRecord(DownloadRecord rec)
+        {
+            if (rec == null || string.IsNullOrWhiteSpace(rec.SourceUrl)) return;
+            SetDrawerVisible(false);
+            if (_activeTab != null)
+                _activeTab.Navigate(rec.SourceUrl);
+            else
+                CreateAndSelectTab(rec.SourceUrl, false);
+        }
+
+        private static Border CreateMiniDownloadIconBtn(string pathData, string tip, Action onClick)
+        {
+            var btn = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(6),
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                ToolTip = tip,
+                Child = VectorIcons.Draw(pathData, Palette.FrameMuted, 11.5, 1.55)
+            };
+            btn.MouseEnter += (s, e) =>
+            {
+                btn.Background = Palette.FrameHover;
+                var vb = btn.Child as Viewbox;
+                var p = vb != null ? vb.Child as System.Windows.Shapes.Path : null;
+                if (p != null) p.Stroke = Palette.Ink;
+            };
+            btn.MouseLeave += (s, e) =>
+            {
+                btn.Background = Brushes.Transparent;
+                var vb = btn.Child as Viewbox;
+                var p = vb != null ? vb.Child as System.Windows.Shapes.Path : null;
+                if (p != null) p.Stroke = Palette.FrameMuted;
+            };
+            btn.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                onClick();
+            };
+            return btn;
+        }
+
+        private static void StartShimmerAnimation(Border shimmer, TranslateTransform tx, double trackW)
+        {
+            if (shimmer == null || tx == null) return;
+            if (Store.Prefs != null && Store.Prefs.ReduceAnimations)
+            {
+                shimmer.Visibility = Visibility.Collapsed;
+                return;
+            }
+            shimmer.Visibility = Visibility.Visible;
+            double endX = Math.Max(140, trackW + 40);
+            var anim = new DoubleAnimation(-72, endX, TimeSpan.FromMilliseconds(1250))
+            {
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            };
+            tx.BeginAnimation(TranslateTransform.XProperty, anim);
+        }
+
+        private static void StopShimmerAnimation(Border shimmer, TranslateTransform tx)
+        {
+            if (tx != null) tx.BeginAnimation(TranslateTransform.XProperty, null);
+            if (shimmer != null) shimmer.Visibility = Visibility.Collapsed;
+        }
+
+        private static void StartIndeterminateAnimation(Border shimmer, TranslateTransform tx, ScaleTransform fillScale, double trackW)
+        {
+            if (fillScale != null)
+            {
+                fillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                fillScale.ScaleX = 0.0;
+            }
+            if (shimmer == null || tx == null) return;
+            shimmer.Visibility = Visibility.Visible;
+            double endX = Math.Max(120, trackW - 56);
+            if (Store.Prefs != null && Store.Prefs.ReduceAnimations)
+            {
+                tx.BeginAnimation(TranslateTransform.XProperty, null);
+                tx.X = endX * 0.35;
+                return;
+            }
+            var anim = new DoubleAnimation(-10, endX, TimeSpan.FromMilliseconds(980))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+            };
+            tx.BeginAnimation(TranslateTransform.XProperty, anim);
+        }
+
+        private static Brush GetDownloadTypeAccent(string fileName, bool isDark)
+        {
+            string ext = "";
+            try { ext = (Path.GetExtension(fileName ?? "") ?? "").ToLowerInvariant(); } catch { }
+            Color c;
+            if (ext == ".zip" || ext == ".rar" || ext == ".7z" || ext == ".tar" || ext == ".gz")
+                c = isDark ? Color.FromRgb(251, 191, 36) : Color.FromRgb(180, 118, 12);
+            else if (ext == ".exe" || ext == ".msi" || ext == ".appx" || ext == ".msix")
+                c = isDark ? Color.FromRgb(129, 140, 248) : Color.FromRgb(79, 70, 229);
+            else if (ext == ".mp4" || ext == ".mkv" || ext == ".mov" || ext == ".webm" || ext == ".mp3" || ext == ".wav" || ext == ".flac" || ext == ".m4a")
+                c = isDark ? Color.FromRgb(244, 114, 182) : Color.FromRgb(190, 24, 93);
+            else if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".webp" || ext == ".gif" || ext == ".svg")
+                c = isDark ? Color.FromRgb(56, 189, 248) : Color.FromRgb(2, 132, 199);
+            else if (ext == ".pdf" || ext == ".doc" || ext == ".docx" || ext == ".txt" || ext == ".csv" || ext == ".xlsx")
+                c = isDark ? Color.FromRgb(74, 222, 128) : Color.FromRgb(22, 163, 74);
+            else
+                c = isDark ? Color.FromRgb(196, 196, 206) : Color.FromRgb(74, 83, 99);
+            var b = new SolidColorBrush(c);
+            b.Freeze();
+            return b;
+        }
+
+        private static string GetDownloadTypeBadgeLabel(string fileName)
+        {
+            string ext = "";
+            try { ext = (Path.GetExtension(fileName ?? "") ?? "").TrimStart('.').ToUpperInvariant(); } catch { }
+            if (string.IsNullOrEmpty(ext)) return "FILE";
+            if (ext.Length > 4) return ext.Substring(0, 4);
+            return ext;
+        }
+
+        private void ScheduleDownloadLiveCardHide()
+        {
+            if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
+            _downloadLiveHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.2) };
+            _downloadLiveHideTimer.Tick += (s, e) =>
+            {
+                _downloadLiveHideTimer.Stop();
+                if (_downloadLiveHovered) return;
+                if (Downloads.Any(d => d.State == "Downloading..." || d.State == "Paused")) return;
+                bool reduce = Store.Prefs != null && Store.Prefs.ReduceAnimations;
+                if (reduce)
+                {
+                    _downloadLiveCard.Visibility = Visibility.Collapsed;
+                    _downloadLiveCardShown = false;
+                    StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                    _downloadLiveShimmerActive = false;
+                    _downloadLiveIndeterminateActive = false;
+                    return;
+                }
+                var outDur = TimeSpan.FromMilliseconds(220);
+                var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+                var fadeOut = new DoubleAnimation(0, outDur) { EasingFunction = ease };
+                fadeOut.Completed += (fs, fe) =>
+                {
+                    if (!Downloads.Any(d => d.State == "Downloading..." || d.State == "Paused") && !_downloadLiveHovered)
+                    {
+                        _downloadLiveCard.Visibility = Visibility.Collapsed;
+                        _downloadLiveCardShown = false;
+                        StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                        _downloadLiveShimmerActive = false;
+                        _downloadLiveIndeterminateActive = false;
+                    }
+                };
+                _downloadLiveCard.BeginAnimation(OpacityProperty, fadeOut);
+                _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, outDur) { EasingFunction = ease });
+                _downloadLiveScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.97, outDur) { EasingFunction = ease });
+                _downloadLiveScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.97, outDur) { EasingFunction = ease });
+            };
+            _downloadLiveHideTimer.Start();
+        }
+
         private void UpdateDownloadLiveCard()
         {
             if (_downloadLiveCard == null) return;
-            var active = Downloads.FirstOrDefault(d => d.State == "Downloading...");
-            var recentDone = active == null
-                ? Downloads.FirstOrDefault(d => d.State == "Completed" && (DateTime.UtcNow.Ticks - d.TimestampTicks) < TimeSpan.FromSeconds(5).Ticks)
-                : null;
-            var target = active ?? recentDone;
+            var activeList = Downloads.Where(d => d.State == "Downloading..." || d.State == "Paused").ToList();
+            var target = activeList.FirstOrDefault(d => d.State == "Downloading...") ?? activeList.FirstOrDefault();
             if (target == null)
             {
-                _downloadLiveCard.Visibility = Visibility.Collapsed;
+                target = Downloads.FirstOrDefault(d =>
+                    (d.State == "Completed" || d.State == "Interrupted") &&
+                    (DateTime.UtcNow.Ticks - d.TimestampTicks) < TimeSpan.FromSeconds(5.0).Ticks);
+            }
+            if (target == null)
+            {
+                if (_downloadLiveCardShown)
+                {
+                    _downloadLiveCard.Visibility = Visibility.Collapsed;
+                    _downloadLiveCardShown = false;
+                }
+                StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                _downloadLiveShimmerActive = false;
+                _downloadLiveIndeterminateActive = false;
                 return;
             }
 
+            bool isNewTarget = (_downloadLiveTargetId != target.Id);
+            _downloadLiveTargetId = target.Id;
+
             bool isDone = target.State == "Completed";
-            _downloadLiveName.Text = string.IsNullOrEmpty(target.FileName) ? "Downloading..." : target.FileName;
-            _downloadLiveIcon.Text = isDone ? "✓" : "↓";
-            _downloadLiveIcon.Foreground = isDone ? Palette.Safe : Palette.Ink;
-            _downloadLiveFill.Background = isDone ? Palette.Safe : Palette.Ink;
+            bool isPaused = target.State == "Paused";
+            bool isFailed = target.State == "Interrupted" || target.State == "Canceled";
+            bool isActive = target.State == "Downloading...";
+            bool isIndeterminate = isActive && target.TotalBytes <= 0;
 
-            double trackW = _downloadLiveTrack.ActualWidth > 20 ? _downloadLiveTrack.ActualWidth : 186.0;
-            double frac = isDone ? 1.0 : (target.TotalBytes > 0 ? Math.Max(0.06, Math.Min(1.0, (double)target.ReceivedBytes / target.TotalBytes)) : 0.35);
-            _downloadLiveMeta.Text = isDone
-                ? (target.TotalBytes > 0 ? FormatDownloadBytes(target.TotalBytes) : "Saved")
-                : (target.TotalBytes > 0 ? ((int)(frac * 100)) + "%" : FormatDownloadBytes(target.ReceivedBytes));
+            _downloadLiveName.Text = string.IsNullOrEmpty(target.FileName) ? "Download" : target.FileName;
 
-            if (_downloadLiveCard.Visibility != Visibility.Visible)
+            int extraCount = Math.Max(0, activeList.Count - 1);
+            if (extraCount > 0)
             {
-                _downloadLiveCard.Visibility = Visibility.Visible;
-                var dur = TimeSpan.FromMilliseconds(240);
-                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                _downloadLiveCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
-                _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, dur) { EasingFunction = ease });
+                _downloadLiveCountText.Text = "+" + extraCount;
+                _downloadLiveCountBadge.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _downloadLiveCountBadge.Visibility = Visibility.Collapsed;
             }
 
-            _downloadLiveFill.BeginAnimation(FrameworkElement.WidthProperty, null);
-            _downloadLiveFill.Width = Math.Max(8, trackW * frac);
+            // Crisp vector icon state morphing
+            string iconKey = isDone ? "done" : (isPaused ? "paused" : (isFailed ? "fail" : "dl"));
+            if (_downloadLiveLastIconKey != iconKey)
+            {
+                _downloadLiveLastIconKey = iconKey;
+                Brush iconColor = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : Palette.Ink));
+                string iconPath = isDone ? VectorIcons.CheckPath : (isPaused ? VectorIcons.PausePath : (isFailed ? VectorIcons.AlertPath : VectorIcons.ArrowDownSmallPath));
+                _downloadLiveIconHost.Content = VectorIcons.Draw(iconPath, iconColor, 13, 1.7);
+                _downloadLiveFill.Background = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : Palette.Ink));
 
-            if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
+                Color tint = isDone
+                    ? (Palette.IsDark ? Color.FromArgb(36, 74, 222, 128) : Color.FromArgb(28, 18, 128, 61))
+                    : (isFailed
+                        ? (Palette.IsDark ? Color.FromArgb(38, 250, 191, 36) : Color.FromArgb(28, 181, 84, 10))
+                        : (isPaused
+                            ? (Palette.IsDark ? Color.FromArgb(36, 245, 185, 66) : Color.FromArgb(28, 181, 84, 10))
+                            : (Palette.IsDark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(24, 20, 24, 31))));
+                var tb = new SolidColorBrush(tint);
+                tb.Freeze();
+                _downloadLiveIconBadge.Background = tb;
+
+                // Update inline buttons
+                if (_downloadLivePauseBtn != null)
+                {
+                    _downloadLivePauseBtn.Visibility = (isActive || isPaused) && target.Operation != null ? Visibility.Visible : Visibility.Collapsed;
+                    _downloadLivePauseBtn.ToolTip = isPaused ? "Resume download" : "Pause download";
+                    _downloadLivePauseBtn.Child = VectorIcons.Draw(isPaused ? VectorIcons.PlayPath : VectorIcons.PausePath, Palette.FrameMuted, 10.5, 1.6);
+                }
+                if (_downloadLiveActionBtn != null)
+                {
+                    _downloadLiveActionBtn.Visibility = isFailed ? Visibility.Collapsed : Visibility.Visible;
+                    _downloadLiveActionBtn.ToolTip = isDone ? "Show in folder" : "Cancel download";
+                    _downloadLiveActionBtn.Child = VectorIcons.Draw(isDone ? VectorIcons.FolderPath : VectorIcons.CloseSmallPath, Palette.FrameMuted, 11, 1.55);
+                }
+            }
+
+            // Live honest progress (zero artificial 6% clamp!)
+            double frac = 0.0;
+            if (isDone) frac = 1.0;
+            else if (target.TotalBytes > 0) frac = Math.Max(0.0, Math.Min(1.0, (double)target.ReceivedBytes / target.TotalBytes));
+
+            int pct = (int)Math.Round(frac * 100.0);
+            string speedStr = isActive ? FormatDownloadSpeed(target.SpeedBps) : "";
+            string etaStr = isActive ? FormatDownloadEta(target.EtaSeconds) : "";
+
             if (isDone)
             {
-                _downloadLiveHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
-                _downloadLiveHideTimer.Tick += (s, e) =>
+                _downloadLiveMeta.Text = target.TotalBytes > 0 ? "Saved · " + FormatDownloadBytes(target.TotalBytes) : "Saved";
+                _downloadLiveSpeed.Text = "100%";
+            }
+            else if (isPaused)
+            {
+                _downloadLiveMeta.Text = target.TotalBytes > 0
+                    ? "Paused · " + FormatDownloadBytes(target.ReceivedBytes) + " of " + FormatDownloadBytes(target.TotalBytes)
+                    : "Paused · " + FormatDownloadBytes(target.ReceivedBytes);
+                _downloadLiveSpeed.Text = target.TotalBytes > 0 ? pct + "%" : "";
+            }
+            else if (isFailed)
+            {
+                _downloadLiveMeta.Text = string.IsNullOrEmpty(target.InterruptReason) ? "Download interrupted" : target.InterruptReason;
+                _downloadLiveSpeed.Text = "";
+            }
+            else if (isIndeterminate)
+            {
+                _downloadLiveMeta.Text = FormatDownloadBytes(target.ReceivedBytes) + (string.IsNullOrEmpty(speedStr) ? "" : " · " + speedStr);
+                _downloadLiveSpeed.Text = "";
+            }
+            else
+            {
+                string rightBits = pct + "%";
+                string leftBits = FormatDownloadBytes(target.ReceivedBytes) + " / " + FormatDownloadBytes(target.TotalBytes);
+                if (!string.IsNullOrEmpty(etaStr)) leftBits += " · " + etaStr;
+                _downloadLiveMeta.Text = leftBits;
+                _downloadLiveSpeed.Text = string.IsNullOrEmpty(speedStr) ? rightBits : (speedStr + " · " + rightBits);
+            }
+
+            // Entrance animation
+            bool reduce = Store.Prefs != null && Store.Prefs.ReduceAnimations;
+            if (!_downloadLiveCardShown || _downloadLiveCard.Visibility != Visibility.Visible)
+            {
+                _downloadLiveCardShown = true;
+                _downloadLiveCard.Visibility = Visibility.Visible;
+                _downloadLiveVisualFrac = 0.0;
+                _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                _downloadLiveFillScale.ScaleX = 0.0;
+                if (reduce)
                 {
-                    _downloadLiveHideTimer.Stop();
-                    if (Downloads.Any(d => d.State == "Downloading...")) return;
-                    var outDur = TimeSpan.FromMilliseconds(200);
-                    var fadeOut = new DoubleAnimation(0, outDur);
-                    fadeOut.Completed += (fs, fe) =>
+                    _downloadLiveCard.BeginAnimation(OpacityProperty, null);
+                    _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+                    _downloadLiveScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                    _downloadLiveScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                    _downloadLiveCard.Opacity = 1;
+                    _downloadLiveTranslate.Y = 0;
+                    _downloadLiveScale.ScaleX = 1;
+                    _downloadLiveScale.ScaleY = 1;
+                }
+                else
+                {
+                    var dur = TimeSpan.FromMilliseconds(260);
+                    var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                    _downloadLiveCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
+                    _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(18, 0, dur) { EasingFunction = ease });
+                    _downloadLiveScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1.0, dur) { EasingFunction = ease });
+                    _downloadLiveScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, 1.0, dur) { EasingFunction = ease });
+                }
+            }
+
+            double trackW = _downloadLiveTrack.ActualWidth > 24 ? _downloadLiveTrack.ActualWidth : 196.0;
+            if (isIndeterminate)
+            {
+                if (!_downloadLiveIndeterminateActive || isNewTarget)
+                {
+                    _downloadLiveIndeterminateActive = true;
+                    _downloadLiveShimmerActive = false;
+                    StartIndeterminateAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate, _downloadLiveFillScale, trackW);
+                }
+            }
+            else
+            {
+                if (_downloadLiveIndeterminateActive)
+                {
+                    _downloadLiveIndeterminateActive = false;
+                    StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                }
+                if (isNewTarget)
+                {
+                    _downloadLiveVisualFrac = 0.0;
+                    _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                    _downloadLiveFillScale.ScaleX = 0.0;
+                }
+                if (Math.Abs(frac - _downloadLiveVisualFrac) > 0.001 || isDone)
+                {
+                    _downloadLiveVisualFrac = frac;
+                    if (reduce)
                     {
-                        if (!Downloads.Any(d => d.State == "Downloading..."))
-                            _downloadLiveCard.Visibility = Visibility.Collapsed;
-                    };
-                    _downloadLiveCard.BeginAnimation(OpacityProperty, fadeOut);
-                    _downloadLiveTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, outDur));
-                };
-                _downloadLiveHideTimer.Start();
+                        _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                        _downloadLiveFillScale.ScaleX = frac;
+                    }
+                    else
+                    {
+                        var barAnim = new DoubleAnimation(frac, TimeSpan.FromMilliseconds(isDone ? 220 : 190))
+                        {
+                            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                        };
+                        _downloadLiveFillScale.BeginAnimation(ScaleTransform.ScaleXProperty, barAnim);
+                    }
+                }
+                if (isActive && !_downloadLiveShimmerActive)
+                {
+                    _downloadLiveShimmerActive = true;
+                    StartShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate, trackW);
+                }
+                else if (!isActive && _downloadLiveShimmerActive)
+                {
+                    _downloadLiveShimmerActive = false;
+                    StopShimmerAnimation(_downloadLiveShimmer, _downloadLiveShimmerTranslate);
+                }
+            }
+
+            if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
+            if ((isDone || isFailed) && !_downloadLiveHovered)
+            {
+                ScheduleDownloadLiveCardHide();
             }
         }
 
@@ -11217,6 +11968,116 @@ namespace FindBrowser
             return dl;
         }
 
+        private static string BuildDownloadsStructureSig()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < Downloads.Count; i++)
+            {
+                var d = Downloads[i];
+                sb.Append(d.Id).Append('|').Append(d.State).Append(';');
+            }
+            return sb.ToString();
+        }
+
+        private void SyncDownloadsDrawerLive()
+        {
+            string sig = BuildDownloadsStructureSig();
+            if (sig != _lastDownloadsStructureSig)
+            {
+                RenderDownloadsDrawerContent();
+                return;
+            }
+            UpdateActiveDownloadRowsInPlace();
+        }
+
+        private void UpdateActiveDownloadRowsInPlace()
+        {
+            bool reduce = Store.Prefs != null && Store.Prefs.ReduceAnimations;
+            foreach (var kv in _activeDlRowRefs)
+            {
+                var r = kv.Value;
+                var cap = r.Record;
+                if (cap == null) continue;
+                bool isActive = cap.State == "Downloading...";
+                bool isPaused = cap.State == "Paused";
+                bool isFailed = cap.State == "Interrupted" || cap.State == "Canceled";
+                bool isIndet = isActive && cap.TotalBytes <= 0;
+
+                double frac = cap.TotalBytes > 0 ? Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes)) : 0.0;
+                int pct = (int)Math.Round(frac * 100.0);
+                string speedStr = isActive ? FormatDownloadSpeed(cap.SpeedBps) : "";
+                string etaStr = isActive ? FormatDownloadEta(cap.EtaSeconds) : "";
+
+                if (r.PercentText != null)
+                {
+                    if (isFailed) r.PercentText.Text = string.IsNullOrEmpty(cap.InterruptReason) ? "Failed" : cap.InterruptReason;
+                    else if (isIndet) r.PercentText.Text = string.IsNullOrEmpty(speedStr) ? "Active" : speedStr;
+                    else if (isPaused) r.PercentText.Text = cap.TotalBytes > 0 ? pct + "%" : "Paused";
+                    else r.PercentText.Text = string.IsNullOrEmpty(speedStr) ? (pct + "%") : (speedStr + " · " + pct + "%");
+                }
+
+                if (r.MetaText != null)
+                {
+                    if (isFailed)
+                        r.MetaText.Text = cap.ReceivedBytes > 0 ? FormatDownloadBytes(cap.ReceivedBytes) + " saved before stopping" : "Tap Retry to download again";
+                    else if (cap.TotalBytes > 0)
+                    {
+                        string t = FormatDownloadBytes(cap.ReceivedBytes) + " of " + FormatDownloadBytes(cap.TotalBytes);
+                        if (!string.IsNullOrEmpty(etaStr)) t += " · " + etaStr;
+                        r.MetaText.Text = t;
+                    }
+                    else
+                    {
+                        r.MetaText.Text = FormatDownloadBytes(cap.ReceivedBytes) + " downloaded";
+                    }
+                }
+
+                if (r.Track != null && r.FillScale != null)
+                {
+                    double trackW = r.Track.ActualWidth > 24 ? r.Track.ActualWidth : 240.0;
+                    if (isIndet)
+                    {
+                        if (!r.IndeterminateRunning)
+                        {
+                            r.IndeterminateRunning = true;
+                            r.ShimmerRunning = false;
+                            StartIndeterminateAnimation(r.Shimmer, r.ShimmerTranslate, r.FillScale, trackW);
+                        }
+                    }
+                    else
+                    {
+                        if (r.IndeterminateRunning)
+                        {
+                            r.IndeterminateRunning = false;
+                            StopShimmerAnimation(r.Shimmer, r.ShimmerTranslate);
+                        }
+                        if (reduce)
+                        {
+                            r.FillScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                            r.FillScale.ScaleX = frac;
+                        }
+                        else
+                        {
+                            r.FillScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(frac, TimeSpan.FromMilliseconds(185))
+                            {
+                                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                            });
+                        }
+                        if (isActive && !r.ShimmerRunning)
+                        {
+                            r.ShimmerRunning = true;
+                            StartShimmerAnimation(r.Shimmer, r.ShimmerTranslate, trackW);
+                        }
+                        else if (!isActive && r.ShimmerRunning)
+                        {
+                            r.ShimmerRunning = false;
+                            StopShimmerAnimation(r.Shimmer, r.ShimmerTranslate);
+                        }
+                    }
+                }
+            }
+        }
+
         private void ShowDownloadsDrawer()
         {
             LoadDownloadsHistory();
@@ -11224,35 +12085,54 @@ namespace FindBrowser
             _drawerTitle.Text = "Downloads";
             SetDrawerVisible(true);
             RenderDownloadsDrawerContent();
+            EnsureDownloadPollTimer();
         }
 
         private void RenderDownloadsDrawerContent()
         {
             _drawerContent.Children.Clear();
+            _activeDlRowRefs.Clear();
+            _lastDownloadsStructureSig = BuildDownloadsStructureSig();
 
-            // Top action bar: Open Downloads Folder + Clear list
-            var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var openFolderBtn = CreateQuietButton("Open Downloads Folder", "Open the Downloads folder in Explorer", () =>
+            var activeList = Downloads.Where(d => d.State == "Downloading..." || d.State == "Paused" || d.State == "Interrupted" || d.State == "Canceled").ToList();
+            var completedList = Downloads.Where(d => d.State == "Completed").ToList();
+
+            // Sleek header toolbar
+            var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var openFolderBtn = CreateQuietButton("Open Folder", "Open the Downloads folder in Explorer", () =>
             {
                 try { Process.Start("explorer.exe", GetEffectiveDownloadsFolder()); } catch { }
             });
             DockPanel.SetDock(openFolderBtn, Dock.Left);
             topBar.Children.Add(openFolderBtn);
 
-            var activeList = Downloads.Where(d => d.State == "Downloading..." || d.State == "Paused" || d.State == "Interrupted").ToList();
-            var completedList = Downloads.Where(d => d.State == "Completed").ToList();
-
             if (completedList.Count > 0)
             {
-                var clearBtn = CreateQuietButton("Clear list", "Clearing the list leaves the files where they are", () =>
+                var clearBtn = CreateQuietButton("Clear finished", "Clearing the list leaves the files on disk", () =>
                 {
-                    Downloads.RemoveAll(d => d.State == "Completed");
+                    Downloads.RemoveAll(d => d.State == "Completed" || d.State == "Canceled");
                     SaveDownloadsHistory();
                     RenderDownloadsDrawerContent();
                     UpdateFooterButtons();
+                    UpdateDownloadLiveCard();
                 });
                 DockPanel.SetDock(clearBtn, Dock.Right);
                 topBar.Children.Add(clearBtn);
+            }
+
+            if (activeList.Count > 0 || completedList.Count > 0)
+            {
+                string summary = activeList.Count > 0
+                    ? (activeList.Count + " active · " + completedList.Count + " saved")
+                    : (completedList.Count + (completedList.Count == 1 ? " file saved" : " files saved"));
+                topBar.Children.Add(new TextBlock
+                {
+                    Text = summary,
+                    FontSize = 11,
+                    Foreground = Palette.Muted,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
             }
             _drawerContent.Children.Add(topBar);
 
@@ -11260,135 +12140,232 @@ namespace FindBrowser
             {
                 var emptyCard = new Border
                 {
-                    Background = Palette.Wash,
-                    BorderBrush = Palette.Hairline,
+                    Background = Palette.FolderCardBg,
+                    BorderBrush = Palette.FolderCardBorder,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(16, 18, 16, 18),
-                    Margin = new Thickness(0, 4, 0, 8)
+                    CornerRadius = new CornerRadius(14),
+                    Padding = new Thickness(20, 28, 20, 26),
+                    Margin = new Thickness(0, 2, 0, 10)
                 };
-                emptyCard.Child = new TextBlock
+                var es = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+                var badge = new Border
                 {
-                    Text = "Nothing downloaded yet.",
-                    FontSize = 13,
-                    Foreground = Palette.Muted,
-                    HorizontalAlignment = HorizontalAlignment.Center
+                    Width = 40,
+                    Height = 40,
+                    CornerRadius = new CornerRadius(20),
+                    Background = Palette.FrameWash,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    Child = VectorIcons.Draw(VectorIcons.DownloadsPath, Palette.Muted, 18, 1.5)
                 };
+                es.Children.Add(badge);
+                es.Children.Add(new TextBlock
+                {
+                    Text = "No downloads yet",
+                    FontSize = 13.5,
+                    FontWeight = FontWeights.Medium,
+                    Foreground = Palette.Ink,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
+                es.Children.Add(new TextBlock
+                {
+                    Text = "Files save to " + Path.GetFileName(GetEffectiveDownloadsFolder()),
+                    FontSize = 11.5,
+                    Foreground = Palette.Muted,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
+                emptyCard.Child = es;
                 _drawerContent.Children.Add(emptyCard);
-                _drawerContent.Children.Add(CreateMutedNote("Files land in " + Path.GetFileName(GetEffectiveDownloadsFolder())));
                 return;
             }
 
-            // Section 1: CURRENT DOWNLOADS (matches upstream Recall.swift FetchRow)
+            bool reduce = Store.Prefs != null && Store.Prefs.ReduceAnimations;
+
+            // Section 1: ACTIVE / PAUSED / INTERRUPTED
             if (activeList.Count > 0)
             {
-                AddSectionHeader("CURRENT DOWNLOADS");
+                AddSectionHeader("ACTIVE");
                 var activeCard = new Border
                 {
-                    Background = Palette.Wash,
-                    BorderBrush = Palette.Hairline,
+                    Background = Palette.FolderCardBg,
+                    BorderBrush = Palette.FolderCardBorder,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
+                    CornerRadius = new CornerRadius(12),
                     ClipToBounds = true,
-                    Margin = new Thickness(0, 0, 0, 10)
+                    Margin = new Thickness(0, 0, 0, 12)
                 };
                 var activeStack = new StackPanel();
                 for (int i = 0; i < activeList.Count; i++)
                 {
                     if (i > 0)
-                    {
-                        activeStack.Children.Add(new Border { Height = 1, Background = Palette.Hairline });
-                    }
+                        activeStack.Children.Add(new Border { Height = 1, Background = Palette.Hairline, Opacity = 0.65 });
+
                     var cap = activeList[i];
-                    var row = new Grid { Margin = new Thickness(14, 10, 14, 10) };
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                    bool isActive = cap.State == "Downloading...";
+                    bool isPaused = cap.State == "Paused";
+                    bool isFailed = cap.State == "Interrupted" || cap.State == "Canceled";
+                    bool isIndet = isActive && cap.TotalBytes <= 0;
+
+                    var row = new Grid { Margin = new Thickness(12, 11, 12, 11) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                    string iconGlyph = cap.State == "Paused" ? "⏸" : (cap.State == "Interrupted" ? "!" : "↓");
-                    var iconTxt = new TextBlock
+                    // File-type tinted icon badge
+                    Brush accent = isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : GetDownloadTypeAccent(cap.FileName, Palette.IsDark));
+                    string iconPath = isPaused ? VectorIcons.PausePath : (isFailed ? VectorIcons.AlertPath : VectorIcons.ArrowDownSmallPath);
+                    var badge = new Border
                     {
-                        Text = iconGlyph,
-                        FontSize = 13,
-                        Foreground = Palette.Muted,
+                        Width = 32,
+                        Height = 32,
+                        CornerRadius = new CornerRadius(9),
+                        Background = Palette.FrameWash,
+                        BorderBrush = Palette.FolderCardBorder,
+                        BorderThickness = new Thickness(1),
                         VerticalAlignment = VerticalAlignment.Top,
-                        Margin = new Thickness(0, 1, 0, 0)
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Child = VectorIcons.Draw(iconPath, accent, 14, 1.6)
                     };
-                    Grid.SetColumn(iconTxt, 0);
-                    row.Children.Add(iconTxt);
+                    Grid.SetColumn(badge, 0);
+                    row.Children.Add(badge);
 
                     var body = new StackPanel();
-                    body.Children.Add(new TextBlock
-                    {
-                        Text = string.IsNullOrEmpty(cap.FileName) ? "Download" : cap.FileName,
-                        FontSize = 13,
-                        Foreground = Palette.Ink,
-                        TextTrimming = TextTrimming.CharacterEllipsis
-                    });
 
-                    var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
-                    if (cap.TotalBytes > 0 && cap.State != "Interrupted")
+                    // Top row: filename + inline action icon buttons
+                    var topLine = new DockPanel { LastChildFill = true };
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+                    if ((isActive || isPaused) && cap.Operation != null)
                     {
-                        double frac = Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes));
-                        var track = new Border
+                        actions.Children.Add(CreateMiniDownloadIconBtn(isPaused ? VectorIcons.PlayPath : VectorIcons.PausePath, isPaused ? "Resume" : "Pause", () =>
                         {
-                            Width = 68,
-                            Height = 3,
-                            CornerRadius = new CornerRadius(1.5),
-                            Background = Palette.Hairline,
-                            VerticalAlignment = VerticalAlignment.Center,
-                            Margin = new Thickness(0, 0, 8, 0),
-                            HorizontalAlignment = HorizontalAlignment.Left
-                        };
-                        var fill = new Border
+                            ToggleDownloadPause(cap);
+                        }));
+                        actions.Children.Add(CreateMiniDownloadIconBtn(VectorIcons.CloseSmallPath, "Cancel", () =>
                         {
-                            Width = Math.Max(3, 68 * frac),
-                            Height = 3,
-                            CornerRadius = new CornerRadius(1.5),
-                            Background = Palette.Ink,
-                            Opacity = 0.65,
-                            HorizontalAlignment = HorizontalAlignment.Left
-                        };
-                        track.Child = fill;
-                        statusRow.Children.Add(track);
-                    }
-
-                    string stateLbl = cap.State == "Downloading..." ? "Downloading" : (cap.State == "Interrupted" ? "Failed" : cap.State);
-                    string bytesTxt = cap.TotalBytes > 0
-                        ? FormatDownloadBytes(cap.ReceivedBytes) + " of " + FormatDownloadBytes(cap.TotalBytes)
-                        : FormatDownloadBytes(cap.ReceivedBytes) + " downloaded";
-                    statusRow.Children.Add(new TextBlock
-                    {
-                        Text = stateLbl + " · " + bytesTxt,
-                        FontSize = 11.5,
-                        Foreground = Palette.Muted,
-                        VerticalAlignment = VerticalAlignment.Center
-                    });
-                    body.Children.Add(statusRow);
-
-                    var controlsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-                    if (cap.Operation != null && cap.State == "Downloading...")
-                    {
-                        controlsRow.Children.Add(CreateQuietButton("Cancel", "Cancel download", () =>
-                        {
-                            try { cap.Operation.Cancel(); } catch { }
-                            cap.State = "Interrupted";
-                            cap.Operation = null;
-                            SaveDownloadsHistory();
-                            RenderDownloadsDrawerContent();
-                            UpdateFooterButtons();
+                            CancelDownloadRecord(cap);
                         }));
                     }
                     else
                     {
-                        controlsRow.Children.Add(CreateQuietButton("Remove", "Remove from list", () =>
+                        if (!string.IsNullOrWhiteSpace(cap.SourceUrl))
+                        {
+                            actions.Children.Add(CreateMiniDownloadIconBtn(VectorIcons.ReloadPath, "Retry download", () =>
+                            {
+                                RetryDownloadRecord(cap);
+                            }));
+                        }
+                        actions.Children.Add(CreateMiniDownloadIconBtn(VectorIcons.TrashPath, "Remove from list", () =>
                         {
                             Downloads.Remove(cap);
                             SaveDownloadsHistory();
                             RenderDownloadsDrawerContent();
                             UpdateFooterButtons();
+                            UpdateDownloadLiveCard();
                         }));
                     }
-                    body.Children.Add(controlsRow);
+                    DockPanel.SetDock(actions, Dock.Right);
+                    topLine.Children.Add(actions);
+
+                    topLine.Children.Add(new TextBlock
+                    {
+                        Text = string.IsNullOrEmpty(cap.FileName) ? "Download" : cap.FileName,
+                        FontSize = 12.6,
+                        FontWeight = FontWeights.Medium,
+                        Foreground = Palette.Ink,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    body.Children.Add(topLine);
+
+                    // Animated GPU-composited progress bar
+                    var fillScale = new ScaleTransform(cap.TotalBytes > 0 ? Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes)) : 0.0, 1.0);
+                    var shimmerTx = new TranslateTransform(-80, 0);
+                    var shimmerBrush = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
+                    shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.0));
+                    shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(115, 255, 255, 255), 0.5));
+                    shimmerBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0));
+                    shimmerBrush.Freeze();
+
+                    var shimmer = new Border
+                    {
+                        Width = 74,
+                        Height = 4,
+                        CornerRadius = new CornerRadius(2),
+                        Background = shimmerBrush,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        IsHitTestVisible = false,
+                        RenderTransform = shimmerTx,
+                        Visibility = Visibility.Collapsed
+                    };
+                    var fill = new Border
+                    {
+                        Height = 4,
+                        CornerRadius = new CornerRadius(2),
+                        Background = isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : accent),
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        RenderTransformOrigin = new Point(0, 0.5),
+                        RenderTransform = fillScale
+                    };
+                    var trackGrid = new Grid { Height = 4, ClipToBounds = true };
+                    trackGrid.Children.Add(fill);
+                    trackGrid.Children.Add(shimmer);
+                    var track = new Border
+                    {
+                        Height = 4,
+                        CornerRadius = new CornerRadius(2),
+                        Background = Palette.Hairline,
+                        Margin = new Thickness(0, 7, 0, 5),
+                        ClipToBounds = true,
+                        Child = trackGrid
+                    };
+                    body.Children.Add(track);
+
+                    // Bottom metadata row: bytes/ETA on left, speed/percent on right
+                    var metaDock = new DockPanel { LastChildFill = true };
+                    var pctText = new TextBlock
+                    {
+                        FontSize = 10.8,
+                        FontWeight = FontWeights.Medium,
+                        Foreground = isFailed ? Palette.Unsafe : Palette.Ink,
+                        Opacity = isFailed ? 0.95 : 0.85,
+                        Margin = new Thickness(8, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    var metaText = new TextBlock
+                    {
+                        FontSize = 10.8,
+                        Foreground = Palette.Muted,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    };
+                    DockPanel.SetDock(pctText, Dock.Right);
+                    metaDock.Children.Add(pctText);
+                    metaDock.Children.Add(metaText);
+                    body.Children.Add(metaDock);
+
+                    var rRef = new DownloadRowRef
+                    {
+                        Record = cap,
+                        Track = track,
+                        Fill = fill,
+                        FillScale = fillScale,
+                        Shimmer = shimmer,
+                        ShimmerTranslate = shimmerTx,
+                        PercentText = pctText,
+                        MetaText = metaText
+                    };
+                    _activeDlRowRefs[cap.Id] = rRef;
+
+                    if (isIndet)
+                    {
+                        rRef.IndeterminateRunning = true;
+                        StartIndeterminateAnimation(shimmer, shimmerTx, fillScale, 250);
+                    }
+                    else if (isActive)
+                    {
+                        rRef.ShimmerRunning = true;
+                        StartShimmerAnimation(shimmer, shimmerTx, 250);
+                    }
 
                     Grid.SetColumn(body, 1);
                     row.Children.Add(body);
@@ -11396,18 +12373,19 @@ namespace FindBrowser
                 }
                 activeCard.Child = activeStack;
                 _drawerContent.Children.Add(activeCard);
+                UpdateActiveDownloadRowsInPlace();
             }
 
-            // Section 2: COMPLETED (matches upstream Recall.swift KeptRow)
+            // Section 2: RECENT / COMPLETED
             if (completedList.Count > 0)
             {
-                AddSectionHeader("COMPLETED");
+                AddSectionHeader("RECENT");
                 var compCard = new Border
                 {
-                    Background = Palette.Wash,
-                    BorderBrush = Palette.Hairline,
+                    Background = Palette.FolderCardBg,
+                    BorderBrush = Palette.FolderCardBorder,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
+                    CornerRadius = new CornerRadius(12),
                     ClipToBounds = true,
                     Margin = new Thickness(0, 0, 0, 8)
                 };
@@ -11415,16 +12393,15 @@ namespace FindBrowser
                 for (int i = 0; i < completedList.Count; i++)
                 {
                     if (i > 0)
-                    {
-                        compStack.Children.Add(new Border { Height = 1, Background = Palette.Hairline });
-                    }
+                        compStack.Children.Add(new Border { Height = 1, Background = Palette.Hairline, Opacity = 0.65 });
+
                     var cap = completedList[i];
                     bool exists = !string.IsNullOrEmpty(cap.ResultPath) && File.Exists(cap.ResultPath);
 
                     var rowBorder = new Border
                     {
                         Background = Brushes.Transparent,
-                        Padding = new Thickness(14, 9, 14, 9),
+                        Padding = new Thickness(12, 9, 10, 9),
                         Cursor = exists ? Cursors.Hand : Cursors.Arrow
                     };
 
@@ -11433,16 +12410,28 @@ namespace FindBrowser
                     {
                         Orientation = Orientation.Horizontal,
                         VerticalAlignment = VerticalAlignment.Center,
-                        Visibility = Visibility.Collapsed
+                        Opacity = 0.0
                     };
                     if (exists)
                     {
-                        hoverBtns.Children.Add(CreateQuietButton("Show in Explorer", "Reveal file in Explorer", () =>
+                        hoverBtns.Children.Add(CreateMiniDownloadIconBtn(VectorIcons.FolderPath, "Show in Explorer", () =>
                         {
                             try { Process.Start("explorer.exe", "/select,\"" + cap.ResultPath + "\""); } catch { }
                         }));
                     }
-                    hoverBtns.Children.Add(CreateQuietButton("Remove", "Remove from list", () =>
+                    if (!string.IsNullOrWhiteSpace(cap.SourceUrl))
+                    {
+                        hoverBtns.Children.Add(CreateMiniDownloadIconBtn(VectorIcons.CopyLinkPath, "Copy download link", () =>
+                        {
+                            try
+                            {
+                                Clipboard.SetText(cap.SourceUrl);
+                                ShowSpaceToast("Copied download link");
+                            }
+                            catch { }
+                        }));
+                    }
+                    hoverBtns.Children.Add(CreateMiniDownloadIconBtn(VectorIcons.TrashPath, "Remove from list", () =>
                     {
                         Downloads.Remove(cap);
                         SaveDownloadsHistory();
@@ -11453,24 +12442,40 @@ namespace FindBrowser
                     dock.Children.Add(hoverBtns);
 
                     var leftGrid = new Grid();
-                    leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                    leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
                     leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                    var docIcon = new TextBlock
+                    var typeColor = GetDownloadTypeAccent(cap.FileName, Palette.IsDark);
+                    var docBadge = new Border
                     {
-                        Text = exists ? "📄" : "⋯",
-                        FontSize = 12.5,
-                        Foreground = exists ? Palette.Muted : Palette.Faint,
-                        VerticalAlignment = VerticalAlignment.Center
+                        Width = 32,
+                        Height = 32,
+                        CornerRadius = new CornerRadius(9),
+                        Background = Palette.FrameWash,
+                        BorderBrush = Palette.FolderCardBorder,
+                        BorderThickness = new Thickness(1),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Opacity = exists ? 1.0 : 0.45,
+                        Child = new TextBlock
+                        {
+                            Text = GetDownloadTypeBadgeLabel(cap.FileName),
+                            FontSize = 8.4,
+                            FontWeight = FontWeights.Bold,
+                            Foreground = exists ? typeColor : Palette.Faint,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center
+                        }
                     };
-                    Grid.SetColumn(docIcon, 0);
-                    leftGrid.Children.Add(docIcon);
+                    Grid.SetColumn(docBadge, 0);
+                    leftGrid.Children.Add(docBadge);
 
                     var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                     textStack.Children.Add(new TextBlock
                     {
                         Text = string.IsNullOrEmpty(cap.FileName) ? "File" : cap.FileName,
-                        FontSize = 13,
+                        FontSize = 12.6,
+                        FontWeight = FontWeights.Medium,
                         Foreground = exists ? Palette.Ink : Palette.Faint,
                         TextTrimming = TextTrimming.CharacterEllipsis
                     });
@@ -11478,11 +12483,13 @@ namespace FindBrowser
                         ? FormatDownloadWhen(cap.TimestampTicks)
                         : (cap.Host + " · " + FormatDownloadWhen(cap.TimestampTicks));
                     if (cap.TotalBytes > 0) sub += " · " + FormatDownloadBytes(cap.TotalBytes);
+                    if (!exists) sub += " · Moved";
                     textStack.Children.Add(new TextBlock
                     {
                         Text = sub,
-                        FontSize = 11.5,
+                        FontSize = 10.8,
                         Foreground = Palette.Muted,
+                        Margin = new Thickness(0, 1, 0, 0),
                         TextTrimming = TextTrimming.CharacterEllipsis
                     });
                     Grid.SetColumn(textStack, 1);
@@ -11494,12 +12501,14 @@ namespace FindBrowser
                     rowBorder.MouseEnter += (s, e) =>
                     {
                         rowBorder.Background = Palette.Hover;
-                        hoverBtns.Visibility = Visibility.Visible;
+                        if (reduce) hoverBtns.Opacity = 1.0;
+                        else hoverBtns.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(130)));
                     };
                     rowBorder.MouseLeave += (s, e) =>
                     {
                         rowBorder.Background = Brushes.Transparent;
-                        hoverBtns.Visibility = Visibility.Collapsed;
+                        if (reduce) hoverBtns.Opacity = 0.0;
+                        else hoverBtns.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(130)));
                     };
                     if (exists)
                     {
@@ -11515,7 +12524,7 @@ namespace FindBrowser
                 _drawerContent.Children.Add(compCard);
             }
 
-            _drawerContent.Children.Add(CreateMutedNote("Clearing the list leaves the files where they are"));
+            _drawerContent.Children.Add(CreateMutedNote("Clearing the list leaves your saved files untouched."));
         }
 
         // UI Helpers

@@ -563,7 +563,21 @@ namespace FindBrowser
                     {
                         string fname = Path.GetFileName(e.ResultFilePath);
                         if (!string.IsNullOrEmpty(fname))
-                            e.ResultFilePath = Path.Combine(targetDir, fname);
+                        {
+                            string candidate = Path.Combine(targetDir, fname);
+                            if (File.Exists(candidate))
+                            {
+                                string baseName = Path.GetFileNameWithoutExtension(fname);
+                                string ext = Path.GetExtension(fname);
+                                int n = 1;
+                                while (File.Exists(candidate) && n < 500)
+                                {
+                                    candidate = Path.Combine(targetDir, baseName + " (" + n + ")" + ext);
+                                    n++;
+                                }
+                            }
+                            e.ResultFilePath = candidate;
+                        }
                     }
                     catch { }
                 }
