@@ -50,20 +50,9 @@ namespace FindBrowser
     internal class DownloadRowRef
     {
         public DownloadRecord Record;
-        public Border Track;
-        public Border ClipHost;
-        public Border Fill;
-        public System.Windows.Shapes.Path WavePath;
-        public TranslateTransform WaveTx;
-        public ScaleTransform WaveScale;
-        public Border IndetWaveHost;
-        public TranslateTransform IndetWaveTx;
-        public System.Windows.Shapes.Path IndetWavePath;
-        public TranslateTransform IndetWaveCruiseTx;
+        public SquigglyProgressBar Bar;
         public TextBlock PercentText;
         public TextBlock MetaText;
-        public bool WaveRunning;
-        public bool IndeterminateRunning;
     }
 
     public class MainWindow : Window
@@ -89,25 +78,13 @@ namespace FindBrowser
         private TextBlock _downloadLiveCountText;
         private TextBlock _downloadLiveMeta;
         private TextBlock _downloadLiveSpeed;
-        private Border _downloadLiveTrack;
-        private Border _downloadLiveClipHost;
-        private Border _downloadLiveFill;
-        private System.Windows.Shapes.Path _downloadLiveWavePath;
-        private TranslateTransform _downloadLiveWaveTx;
-        private ScaleTransform _downloadLiveWaveScale;
-        private Border _downloadLiveIndetHost;
-        private TranslateTransform _downloadLiveIndetTx;
-        private System.Windows.Shapes.Path _downloadLiveIndetPath;
-        private TranslateTransform _downloadLiveIndetCruiseTx;
+        private SquigglyProgressBar _downloadLiveBar;
         private Border _downloadLivePauseBtn;
         private Border _downloadLiveActionBtn;
         private string _downloadLiveLastIconKey = "";
         private string _downloadLiveTargetId = "";
-        private bool _downloadLiveWaveActive = false;
-        private bool _downloadLiveIndeterminateActive = false;
         private bool _downloadLiveHovered = false;
         private bool _downloadLiveCardShown = false;
-        private double _downloadLiveVisualFrac = 0.0;
         private DispatcherTimer _downloadLiveHideTimer;
         private Border _pinsDividerLine;
         private Border _foldersDivider;
@@ -1158,99 +1135,17 @@ namespace FindBrowser
             dlTopDock.Children.Add(dlBtnsPanel);
             dlTopDock.Children.Add(dlTextStack);
 
-            _downloadLiveWaveTx = new TranslateTransform(0, 0);
-            _downloadLiveWaveScale = new ScaleTransform(1.0, 1.0, 0, 6.0);
-            var dlWaveTxGroup = new TransformGroup();
-            dlWaveTxGroup.Children.Add(_downloadLiveWaveTx);
-            dlWaveTxGroup.Children.Add(_downloadLiveWaveScale);
-
-            _downloadLiveWavePath = new System.Windows.Shapes.Path
+            _downloadLiveBar = new SquigglyProgressBar
             {
-                Data = GetSquigglyWaveGeometry(),
-                Stroke = GetUiAccentBrush(),
-                StrokeThickness = 2.6,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round,
-                IsHitTestVisible = false,
-                RenderTransform = dlWaveTxGroup
-            };
-
-            _downloadLiveFill = new Border
-            {
-                Height = 2.8,
-                CornerRadius = new CornerRadius(1.4),
-                Background = GetUiAccentBrush(),
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Visibility = Visibility.Collapsed
-            };
-
-            var dlClipGrid = new Grid { Height = 12, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
-            dlClipGrid.Children.Add(_downloadLiveFill);
-            dlClipGrid.Children.Add(new Canvas { Height = 12, ClipToBounds = false, Children = { _downloadLiveWavePath } });
-
-            _downloadLiveClipHost = new Border
-            {
-                Height = 12,
-                Width = 0,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                ClipToBounds = true,
-                Child = dlClipGrid
-            };
-
-            _downloadLiveIndetCruiseTx = new TranslateTransform(0, 0);
-            _downloadLiveIndetTx = new TranslateTransform(0, 0);
-            _downloadLiveIndetPath = new System.Windows.Shapes.Path
-            {
-                Data = GetSquigglyWaveGeometry(),
-                Stroke = GetUiAccentBrush(),
-                StrokeThickness = 2.6,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round,
-                IsHitTestVisible = false,
-                RenderTransform = _downloadLiveIndetCruiseTx
-            };
-            _downloadLiveIndetHost = new Border
-            {
-                Width = 86,
-                Height = 12,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                ClipToBounds = true,
-                Visibility = Visibility.Collapsed,
-                RenderTransform = _downloadLiveIndetTx,
-                Child = new Canvas { Height = 12, Children = { _downloadLiveIndetPath } }
-            };
-
-            var dlTrackBg = new Border
-            {
-                Height = 2.4,
-                CornerRadius = new CornerRadius(1.2),
-                Background = Palette.Hairline,
-                VerticalAlignment = VerticalAlignment.Center,
-                Opacity = 0.72
-            };
-
-            var dlTrackGrid = new Grid { Height = 12, ClipToBounds = true };
-            dlTrackGrid.Children.Add(dlTrackBg);
-            dlTrackGrid.Children.Add(_downloadLiveClipHost);
-            dlTrackGrid.Children.Add(_downloadLiveIndetHost);
-
-            _downloadLiveTrack = new Border
-            {
-                Height = 12,
-                Background = Brushes.Transparent,
                 Margin = new Thickness(0, 6, 0, 0),
-                ClipToBounds = true,
-                Child = dlTrackGrid
+                ActiveBrush = GetUiAccentBrush(),
+                TrackBrush = Palette.Hairline,
+                ReduceAnimations = Store.Prefs != null && Store.Prefs.ReduceAnimations
             };
 
             var dlCardStack = new StackPanel { Orientation = Orientation.Vertical };
             dlCardStack.Children.Add(dlTopDock);
-            dlCardStack.Children.Add(_downloadLiveTrack);
+            dlCardStack.Children.Add(_downloadLiveBar);
 
             _downloadLiveCard = new Border
             {
@@ -4874,7 +4769,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Find";
-            const string currentVersion = "0.0062";
+            const string currentVersion = "0.0063";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -6032,8 +5927,12 @@ namespace FindBrowser
                 _downloadLiveCountBadge.Background = Palette.FrameWash;
                 _downloadLiveCountText.Foreground = Palette.Ink;
                 _downloadLiveIconBadge.Background = Palette.FrameWash;
-                if (_downloadLiveWavePath != null) _downloadLiveWavePath.Stroke = GetUiAccentBrush();
-                if (_downloadLiveIndetPath != null) _downloadLiveIndetPath.Stroke = GetUiAccentBrush();
+                if (_downloadLiveBar != null)
+                {
+                    _downloadLiveBar.ActiveBrush = GetUiAccentBrush();
+                    _downloadLiveBar.TrackBrush = Palette.Hairline;
+                    _downloadLiveBar.ReduceAnimations = Store.Prefs != null && Store.Prefs.ReduceAnimations;
+                }
                 RetintChromeButton(_downloadLivePauseBtn, Palette.FrameMuted);
                 RetintChromeButton(_downloadLiveActionBtn, Palette.FrameMuted);
                 _downloadLiveLastIconKey = "";
@@ -7031,10 +6930,7 @@ namespace FindBrowser
                 {
                     _downloadLiveCard.Visibility = Visibility.Collapsed;
                     _downloadLiveCardShown = false;
-                    StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
-                    StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
-                    _downloadLiveWaveActive = false;
-                    _downloadLiveIndeterminateActive = false;
+                    if (_downloadLiveBar != null) _downloadLiveBar.IsActive = false;
                     return;
                 }
                 var outDur = TimeSpan.FromMilliseconds(220);
@@ -7046,10 +6942,7 @@ namespace FindBrowser
                     {
                         _downloadLiveCard.Visibility = Visibility.Collapsed;
                         _downloadLiveCardShown = false;
-                        StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
-                        StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
-                        _downloadLiveWaveActive = false;
-                        _downloadLiveIndeterminateActive = false;
+                        if (_downloadLiveBar != null) _downloadLiveBar.IsActive = false;
                     }
                 };
                 _downloadLiveCard.BeginAnimation(OpacityProperty, fadeOut);
@@ -7078,10 +6971,7 @@ namespace FindBrowser
                     _downloadLiveCard.Visibility = Visibility.Collapsed;
                     _downloadLiveCardShown = false;
                 }
-                StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
-                StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
-                _downloadLiveWaveActive = false;
-                _downloadLiveIndeterminateActive = false;
+                if (_downloadLiveBar != null) _downloadLiveBar.IsActive = false;
                 return;
             }
 
@@ -7117,9 +7007,11 @@ namespace FindBrowser
                 string iconPath = isDone ? VectorIcons.CheckPath : (isPaused ? VectorIcons.PausePath : (isFailed ? VectorIcons.AlertPath : VectorIcons.ArrowDownSmallPath));
                 _downloadLiveIconHost.Content = VectorIcons.Draw(iconPath, iconColor, 13, 1.7);
                 Brush barBrush = isDone ? Palette.Safe : (isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : uiAccent));
-                _downloadLiveFill.Background = barBrush;
-                if (_downloadLiveWavePath != null) _downloadLiveWavePath.Stroke = barBrush;
-                if (_downloadLiveIndetPath != null) _downloadLiveIndetPath.Stroke = barBrush;
+                if (_downloadLiveBar != null)
+                {
+                    _downloadLiveBar.ActiveBrush = barBrush;
+                    _downloadLiveBar.TrackBrush = Palette.Hairline;
+                }
 
                 Color tint = isDone
                     ? (Palette.IsDark ? Color.FromArgb(36, 74, 222, 128) : Color.FromArgb(28, 18, 128, 61))
@@ -7181,8 +7073,7 @@ namespace FindBrowser
             else
             {
                 string rightBits = pct + "%";
-                string leftBits = FormatDownloadBytes(target.ReceivedBytes) + " / " + FormatDownloadBytes(target.TotalBytes);
-                if (!string.IsNullOrEmpty(etaStr)) leftBits += " · " + etaStr;
+                string leftBits = FormatDownloadBytesCompact(target.ReceivedBytes) + " / " + FormatDownloadBytesCompact(target.TotalBytes);
                 _downloadLiveMeta.Text = leftBits;
                 _downloadLiveSpeed.Text = string.IsNullOrEmpty(speedStr) ? rightBits : (speedStr + " · " + rightBits);
             }
@@ -7193,9 +7084,7 @@ namespace FindBrowser
             {
                 _downloadLiveCardShown = true;
                 _downloadLiveCard.Visibility = Visibility.Visible;
-                _downloadLiveVisualFrac = 0.0;
-                _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
-                _downloadLiveClipHost.Width = 0;
+                if (_downloadLiveBar != null) _downloadLiveBar.SetProgressImmediate(0.0);
                 if (reduce)
                 {
                     _downloadLiveCard.BeginAnimation(OpacityProperty, null);
@@ -7218,70 +7107,13 @@ namespace FindBrowser
                 }
             }
 
-            double trackW = _downloadLiveTrack.ActualWidth > 24 ? _downloadLiveTrack.ActualWidth : 196.0;
-            if (isIndeterminate)
+            if (_downloadLiveBar != null)
             {
-                _downloadLiveClipHost.Visibility = Visibility.Collapsed;
-                if (!_downloadLiveIndeterminateActive || isNewTarget)
-                {
-                    _downloadLiveIndeterminateActive = true;
-                    _downloadLiveWaveActive = false;
-                    StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
-                    StartIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx, trackW);
-                }
-            }
-            else
-            {
-                _downloadLiveClipHost.Visibility = Visibility.Visible;
-                if (_downloadLiveIndeterminateActive)
-                {
-                    _downloadLiveIndeterminateActive = false;
-                    StopIndetWave(_downloadLiveIndetHost, _downloadLiveIndetTx, _downloadLiveIndetCruiseTx);
-                }
-                if (isNewTarget)
-                {
-                    _downloadLiveVisualFrac = 0.0;
-                    _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
-                    _downloadLiveClipHost.Width = 0;
-                }
-                double targetW = Math.Max(isActive && frac > 0 ? 6 : 0, trackW * frac);
-                if (Math.Abs(frac - _downloadLiveVisualFrac) > 0.001 || isDone || isNewTarget)
-                {
-                    _downloadLiveVisualFrac = frac;
-                    if (reduce)
-                    {
-                        _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
-                        _downloadLiveClipHost.Width = targetW;
-                    }
-                    else
-                    {
-                        var barAnim = new DoubleAnimation(targetW, TimeSpan.FromMilliseconds(isDone ? 220 : 190))
-                        {
-                            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                        };
-                        _downloadLiveClipHost.BeginAnimation(FrameworkElement.WidthProperty, barAnim);
-                    }
-                }
-                if (isActive)
-                {
-                    _downloadLiveWavePath.Visibility = Visibility.Visible;
-                    _downloadLiveFill.Visibility = Visibility.Collapsed;
-                    if (!_downloadLiveWaveActive)
-                    {
-                        _downloadLiveWaveActive = true;
-                        StartWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
-                    }
-                }
-                else
-                {
-                    _downloadLiveFill.Visibility = Visibility.Visible;
-                    if (_downloadLiveWaveActive)
-                    {
-                        _downloadLiveWaveActive = false;
-                        StopWaveCruise(_downloadLiveWaveTx, _downloadLiveWaveScale);
-                    }
-                    _downloadLiveWavePath.Visibility = Visibility.Collapsed;
-                }
+                _downloadLiveBar.ReduceAnimations = reduce;
+                if (isNewTarget) _downloadLiveBar.SetProgressImmediate(frac);
+                _downloadLiveBar.IsIndeterminate = isIndeterminate;
+                _downloadLiveBar.IsActive = isActive;
+                _downloadLiveBar.Progress = frac;
             }
 
             if (_downloadLiveHideTimer != null) _downloadLiveHideTimer.Stop();
@@ -12240,6 +12072,17 @@ namespace FindBrowser
             return (mb / 1024.0).ToString("0.00") + " GB";
         }
 
+        private static string FormatDownloadBytesCompact(long bytes)
+        {
+            if (bytes < 1024) return bytes + "B";
+            double kb = bytes / 1024.0;
+            if (kb < 1024) return kb.ToString("0") + "KB";
+            double mb = kb / 1024.0;
+            if (mb < 100) return mb.ToString("0.0") + "MB";
+            if (mb < 1024) return mb.ToString("0") + "MB";
+            return (mb / 1024.0).ToString("0.0") + "GB";
+        }
+
         private static string FormatDownloadWhen(long ticksUtc)
         {
             if (ticksUtc <= 0) return "Just now";
@@ -12326,62 +12169,12 @@ namespace FindBrowser
                     }
                 }
 
-                if (r.Track != null && r.ClipHost != null)
+                if (r.Bar != null)
                 {
-                    double trackW = r.Track.ActualWidth > 24 ? r.Track.ActualWidth : 240.0;
-                    if (isIndet)
-                    {
-                        r.ClipHost.Visibility = Visibility.Collapsed;
-                        if (!r.IndeterminateRunning)
-                        {
-                            r.IndeterminateRunning = true;
-                            r.WaveRunning = false;
-                            StopWaveCruise(r.WaveTx, r.WaveScale);
-                            StartIndetWave(r.IndetWaveHost, r.IndetWaveTx, r.IndetWaveCruiseTx, trackW);
-                        }
-                    }
-                    else
-                    {
-                        r.ClipHost.Visibility = Visibility.Visible;
-                        if (r.IndeterminateRunning)
-                        {
-                            r.IndeterminateRunning = false;
-                            StopIndetWave(r.IndetWaveHost, r.IndetWaveTx, r.IndetWaveCruiseTx);
-                        }
-                        double targetW = Math.Max(isActive && frac > 0 ? 6 : 0, trackW * frac);
-                        if (reduce)
-                        {
-                            r.ClipHost.BeginAnimation(FrameworkElement.WidthProperty, null);
-                            r.ClipHost.Width = targetW;
-                        }
-                        else
-                        {
-                            r.ClipHost.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(targetW, TimeSpan.FromMilliseconds(185))
-                            {
-                                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                            });
-                        }
-                        if (isActive)
-                        {
-                            if (r.WavePath != null) r.WavePath.Visibility = Visibility.Visible;
-                            if (r.Fill != null) r.Fill.Visibility = Visibility.Collapsed;
-                            if (!r.WaveRunning)
-                            {
-                                r.WaveRunning = true;
-                                StartWaveCruise(r.WaveTx, r.WaveScale);
-                            }
-                        }
-                        else
-                        {
-                            if (r.Fill != null) r.Fill.Visibility = Visibility.Visible;
-                            if (r.WaveRunning)
-                            {
-                                r.WaveRunning = false;
-                                StopWaveCruise(r.WaveTx, r.WaveScale);
-                            }
-                            if (r.WavePath != null) r.WavePath.Visibility = Visibility.Collapsed;
-                        }
-                    }
+                    r.Bar.ReduceAnimations = reduce;
+                    r.Bar.IsIndeterminate = isIndet;
+                    r.Bar.IsActive = isActive;
+                    r.Bar.Progress = frac;
                 }
             }
         }
@@ -12585,95 +12378,20 @@ namespace FindBrowser
                     });
                     body.Children.Add(topLine);
 
-                    // Animated squiggly wave progress bar (matches Appearance UI color)
+                    // Single continuous connected progress line: wiggly downloaded part -> straight remaining track
                     Brush rowBarBrush = isFailed ? Palette.Unsafe : (isPaused ? Palette.UpdateDot : GetUiAccentBrush());
-                    var waveTx = new TranslateTransform(0, 0);
-                    var waveScale = new ScaleTransform(1.0, isActive ? 1.0 : 0.0, 0, 6.0);
-                    var waveTxGroup = new TransformGroup();
-                    waveTxGroup.Children.Add(waveTx);
-                    waveTxGroup.Children.Add(waveScale);
-
-                    var wavePath = new System.Windows.Shapes.Path
-                    {
-                        Data = GetSquigglyWaveGeometry(),
-                        Stroke = rowBarBrush,
-                        StrokeThickness = 2.6,
-                        StrokeStartLineCap = PenLineCap.Round,
-                        StrokeEndLineCap = PenLineCap.Round,
-                        StrokeLineJoin = PenLineJoin.Round,
-                        IsHitTestVisible = false,
-                        Visibility = isActive ? Visibility.Visible : Visibility.Collapsed,
-                        RenderTransform = waveTxGroup
-                    };
-                    var fill = new Border
-                    {
-                        Height = 3.0,
-                        CornerRadius = new CornerRadius(1.5),
-                        Background = rowBarBrush,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        HorizontalAlignment = HorizontalAlignment.Stretch,
-                        Visibility = isActive ? Visibility.Collapsed : Visibility.Visible
-                    };
-                    var clipGrid = new Grid { Height = 12, ClipToBounds = true };
-                    clipGrid.Children.Add(fill);
-                    clipGrid.Children.Add(new Canvas { Height = 12, Children = { wavePath } });
                     double initFrac = cap.TotalBytes > 0 ? Math.Max(0.0, Math.Min(1.0, (double)cap.ReceivedBytes / cap.TotalBytes)) : 0.0;
-                    var clipHost = new Border
+                    var bar = new SquigglyProgressBar
                     {
-                        Height = 12,
-                        Width = 240.0 * initFrac,
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        ClipToBounds = true,
-                        Child = clipGrid
-                    };
-
-                    var indetCruiseTx = new TranslateTransform(0, 0);
-                    var indetTx = new TranslateTransform(0, 0);
-                    var indetPath = new System.Windows.Shapes.Path
-                    {
-                        Data = GetSquigglyWaveGeometry(),
-                        Stroke = rowBarBrush,
-                        StrokeThickness = 2.6,
-                        StrokeStartLineCap = PenLineCap.Round,
-                        StrokeEndLineCap = PenLineCap.Round,
-                        StrokeLineJoin = PenLineJoin.Round,
-                        IsHitTestVisible = false,
-                        RenderTransform = indetCruiseTx
-                    };
-                    var indetHost = new Border
-                    {
-                        Width = 96,
-                        Height = 12,
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        ClipToBounds = true,
-                        Visibility = Visibility.Collapsed,
-                        RenderTransform = indetTx,
-                        Child = new Canvas { Height = 12, Children = { indetPath } }
-                    };
-
-                    var trackBg = new Border
-                    {
-                        Height = 2.4,
-                        CornerRadius = new CornerRadius(1.2),
-                        Background = Palette.Hairline,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Opacity = 0.72
-                    };
-                    var trackGrid = new Grid { Height = 12, ClipToBounds = true };
-                    trackGrid.Children.Add(trackBg);
-                    trackGrid.Children.Add(clipHost);
-                    trackGrid.Children.Add(indetHost);
-                    var track = new Border
-                    {
-                        Height = 12,
-                        Background = Brushes.Transparent,
                         Margin = new Thickness(0, 6, 0, 4),
-                        ClipToBounds = true,
-                        Child = trackGrid
+                        ActiveBrush = rowBarBrush,
+                        TrackBrush = Palette.Hairline,
+                        ReduceAnimations = reduce,
+                        IsIndeterminate = isIndet,
+                        IsActive = isActive
                     };
-                    body.Children.Add(track);
+                    bar.SetProgressImmediate(initFrac);
+                    body.Children.Add(bar);
 
                     // Bottom metadata row: bytes/ETA on left, speed/percent on right
                     var metaDock = new DockPanel { LastChildFill = true };
@@ -12701,31 +12419,11 @@ namespace FindBrowser
                     var rRef = new DownloadRowRef
                     {
                         Record = cap,
-                        Track = track,
-                        ClipHost = clipHost,
-                        Fill = fill,
-                        WavePath = wavePath,
-                        WaveTx = waveTx,
-                        WaveScale = waveScale,
-                        IndetWaveHost = indetHost,
-                        IndetWaveTx = indetTx,
-                        IndetWavePath = indetPath,
-                        IndetWaveCruiseTx = indetCruiseTx,
+                        Bar = bar,
                         PercentText = pctText,
                         MetaText = metaText
                     };
                     _activeDlRowRefs[cap.Id] = rRef;
-
-                    if (isIndet)
-                    {
-                        rRef.IndeterminateRunning = true;
-                        StartIndetWave(indetHost, indetTx, indetCruiseTx, 250);
-                    }
-                    else if (isActive)
-                    {
-                        rRef.WaveRunning = true;
-                        StartWaveCruise(waveTx, waveScale);
-                    }
 
                     Grid.SetColumn(body, 1);
                     row.Children.Add(body);
