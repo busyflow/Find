@@ -403,6 +403,240 @@ namespace FindBrowser
         public static List<VaultLogin> Logins { get; private set; }
         public static List<ExtensionInfo> Extensions { get; private set; }
 
+        public static readonly string LegacySearchDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SearchBrowser");
+
+        public static bool HasLegacySearchData()
+        {
+            try
+            {
+                if (!Directory.Exists(LegacySearchDir)) return false;
+                string[] jsonFiles = { "prefs.json", "spaces.json", "session.json", "groups.json", "bookmarks.json", "history.json", "hidden.json", "styles.json", "vault.json", "extensions.json", "folders.json" };
+                foreach (var jf in jsonFiles)
+                {
+                    if (File.Exists(Path.Combine(LegacySearchDir, jf))) return true;
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
+        private static T LoadJsonFromPath<T>(string fullPath) where T : class
+        {
+            try
+            {
+                if (!File.Exists(fullPath)) return null;
+                byte[] bytes = File.ReadAllBytes(fullPath);
+                if (bytes.Length == 0) return null;
+                using (var ms = new MemoryStream(bytes))
+                {
+                    var ser = new DataContractJsonSerializer(typeof(T));
+                    return ser.ReadObject(ms) as T;
+                }
+            }
+            catch { return null; }
+        }
+
+        public static string RecoverFromLegacySearch()
+        {
+            if (!HasLegacySearchData())
+                return "No old Search browser data was found at " + LegacySearchDir + ".";
+
+            int bmAdded = 0, histAdded = 0, loginAdded = 0, spacesAdded = 0, groupsAdded = 0, extAdded = 0, stylesAdded = 0, hiddenAdded = 0;
+            bool copiedFolders = false, copiedSession = false, copiedPrefs = false;
+
+            try
+            {
+                // 1. Bookmarks
+                var oldBm = LoadJsonFromPath<List<BookmarkItem>>(Path.Combine(LegacySearchDir, "bookmarks.json"));
+                if (oldBm != null)
+                {
+                    foreach (var b in oldBm)
+                    {
+                        if (b == null || string.IsNullOrWhiteSpace(b.Url)) continue;
+                        if (!Bookmarks.Any(x => string.Equals(x.Url, b.Url, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            Bookmarks.Add(b);
+                            bmAdded++;
+                        }
+                    }
+                    if (bmAdded > 0) SaveBookmarks();
+                }
+
+                // 2. History
+                var oldHist = LoadJsonFromPath<List<HistoryItem>>(Path.Combine(LegacySearchDir, "history.json"));
+                if (oldHist != null)
+                {
+                    foreach (var h in oldHist)
+                    {
+                        if (h == null || string.IsNullOrWhiteSpace(h.Url)) continue;
+                        var ex = History.FirstOrDefault(x => string.Equals(x.Url, h.Url, StringComparison.OrdinalIgnoreCase));
+                        if (ex == null)
+                        {
+                            History.Add(h);
+                            histAdded++;
+                        }
+                        else if (h.Visits > ex.Visits)
+                        {
+                            ex.Visits = h.Visits;
+                        }
+                    }
+                    if (histAdded > 0)
+                    {
+                        History = History.OrderByDescending(x => x.DateIso ?? "").Take(2500).ToList();
+                        SaveHistory();
+                    }
+                }
+
+                // 3. Vault logins (DecryptPassword already supports SearchBrowser.Vault entropy)
+                var oldLogins = LoadJsonFromPath<List<VaultLogin>>(Path.Combine(LegacySearchDir, "vault.json"));
+                if (oldLogins != null)
+                {
+                    foreach (var l in oldLogins)
+                    {
+                        if (l == null || string.IsNullOrWhiteSpace(l.Host) || string.IsNullOrWhiteSpace(l.User)) continue;
+                        if (!Logins.Any(x => string.Equals(x.Host, l.Host, StringComparison.OrdinalIgnoreCase) && string.Equals(x.User, l.User, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            Logins.Add(l);
+                            loginAdded++;
+                        }
+                    }
+                    if (loginAdded > 0) SaveVault();
+                }
+
+                // 4. Spaces
+                var oldSpaces = LoadJsonFromPath<List<SpaceItem>>(Path.Combine(LegacySearchDir, "spaces.json"));
+                if (oldSpaces != null)
+                {
+                    foreach (var s in oldSpaces)
+                    {
+                        if (s == null || s.IsPrivate || string.IsNullOrWhiteSpace(s.Id)) continue;
+                        if (!Spaces.Any(x => string.Equals(x.Id, s.Id, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            Spaces.Add(s);
+                            spacesAdded++;
+                        }
+                    }
+                    if (spacesAdded > 0) SaveSpaces();
+                }
+
+                // 5. Tab Groups
+                var oldGroups = LoadJsonFromPath<List<TabGroupItem>>(Path.Combine(LegacySearchDir, "groups.json"));
+                if (oldGroups != null)
+                {
+                    foreach (var g in oldGroups)
+                    {
+                        if (g == null || string.IsNullOrWhiteSpace(g.Id)) continue;
+                        if (!TabGroups.Any(x => string.Equals(x.Id, g.Id, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            TabGroups.Add(g);
+                            groupsAdded++;
+                        }
+                    }
+                    if (groupsAdded > 0) SaveGroups();
+                }
+
+                // 6. Site Styles
+                var oldStyles = LoadJsonFromPath<Dictionary<string, string>>(Path.Combine(LegacySearchDir, "styles.json"));
+                if (oldStyles != null)
+                {
+                    foreach (var kv in oldStyles)
+                    {
+                        if (!SiteStyles.ContainsKey(kv.Key))
+                        {
+                            SiteStyles[kv.Key] = kv.Value;
+                            stylesAdded++;
+                        }
+                    }
+                    if (stylesAdded > 0) SaveSiteStyles();
+                }
+
+                // 7. Hidden Elements
+                var oldHidden = LoadJsonFromPath<Dictionary<string, List<VeilItem>>>(Path.Combine(LegacySearchDir, "hidden.json"));
+                if (oldHidden != null)
+                {
+                    foreach (var kv in oldHidden)
+                    {
+                        if (!HiddenElements.ContainsKey(kv.Key))
+                        {
+                            HiddenElements[kv.Key] = kv.Value;
+                            hiddenAdded++;
+                        }
+                    }
+                    if (hiddenAdded > 0) SaveHidden();
+                }
+
+                // 8. Extensions metadata
+                var oldExt = LoadJsonFromPath<List<ExtensionInfo>>(Path.Combine(LegacySearchDir, "extensions.json"));
+                if (oldExt != null)
+                {
+                    foreach (var e in oldExt)
+                    {
+                        if (e == null || string.IsNullOrWhiteSpace(e.Id)) continue;
+                        if (!Extensions.Any(x => string.Equals(x.Id, e.Id, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            Extensions.Add(e);
+                            extAdded++;
+                        }
+                    }
+                    if (extAdded > 0) SaveExtensions();
+                }
+
+                // 9. Folders (folders.json)
+                string oldFolders = Path.Combine(LegacySearchDir, "folders.json");
+                string newFolders = Path.Combine(RootDir, "folders.json");
+                if (File.Exists(oldFolders) && !File.Exists(newFolders))
+                {
+                    File.Copy(oldFolders, newFolders, false);
+                    copiedFolders = true;
+                }
+
+                // 10. Session tabs (if Find has 0 or 1 blank tab saved)
+                string oldSession = Path.Combine(LegacySearchDir, "session.json");
+                if (File.Exists(oldSession) && (SessionTabs == null || SessionTabs.Count <= 1))
+                {
+                    var oldTabs = LoadJsonFromPath<List<SavedTabState>>(oldSession);
+                    if (oldTabs != null && oldTabs.Count > 0)
+                    {
+                        SaveSession(oldTabs);
+                        copiedSession = true;
+                    }
+                }
+
+                // 11. Preferences (only if user has no prefs yet)
+                string oldPrefs = Path.Combine(LegacySearchDir, "prefs.json");
+                string newPrefs = Path.Combine(RootDir, "prefs.json");
+                if (File.Exists(oldPrefs) && !File.Exists(newPrefs))
+                {
+                    File.Copy(oldPrefs, newPrefs, false);
+                    var loaded = LoadJson<AppPreferences>("prefs.json");
+                    if (loaded != null) { loaded.EnsureDefaults(); Prefs = loaded; copiedPrefs = true; }
+                }
+            }
+            catch (Exception ex)
+            {
+                return "Recovery ran into an error: " + ex.Message;
+            }
+
+            var parts = new List<string>();
+            if (bmAdded > 0) parts.Add(bmAdded + " bookmark" + (bmAdded == 1 ? "" : "s"));
+            if (histAdded > 0) parts.Add(histAdded + " history item" + (histAdded == 1 ? "" : "s"));
+            if (loginAdded > 0) parts.Add(loginAdded + " saved password" + (loginAdded == 1 ? "" : "s"));
+            if (spacesAdded > 0) parts.Add(spacesAdded + " space" + (spacesAdded == 1 ? "" : "s"));
+            if (groupsAdded > 0) parts.Add(groupsAdded + " tab group" + (groupsAdded == 1 ? "" : "s"));
+            if (copiedFolders) parts.Add("sidebar folders");
+            if (copiedSession) parts.Add("open tabs");
+            if (extAdded > 0) parts.Add(extAdded + " extension" + (extAdded == 1 ? "" : "s"));
+            if (stylesAdded > 0) parts.Add(stylesAdded + " site style" + (stylesAdded == 1 ? "" : "s"));
+            if (hiddenAdded > 0) parts.Add(hiddenAdded + " hidden element rule" + (hiddenAdded == 1 ? "" : "s"));
+            if (copiedPrefs) parts.Add("settings");
+
+            if (parts.Count == 0)
+                return "Your Find browser already has everything from your old Search folder.";
+            return "Recovered from old Search: " + string.Join(", ", parts) + ".";
+        }
+
         public static void Initialize()
         {
             Directory.CreateDirectory(RootDir);
@@ -412,15 +646,12 @@ namespace FindBrowser
             // One-time migration from legacy SearchBrowser profile folder
             try
             {
-                string legacyDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "SearchBrowser");
-                if (Directory.Exists(legacyDir) && !File.Exists(Path.Combine(RootDir, "prefs.json")))
+                if (Directory.Exists(LegacySearchDir) && !File.Exists(Path.Combine(RootDir, "prefs.json")))
                 {
-                    string[] jsonFiles = { "prefs.json", "spaces.json", "session.json", "groups.json", "bookmarks.json", "history.json", "hidden.json", "styles.json", "vault.json", "extensions.json" };
+                    string[] jsonFiles = { "prefs.json", "spaces.json", "session.json", "groups.json", "bookmarks.json", "history.json", "hidden.json", "styles.json", "vault.json", "extensions.json", "folders.json" };
                     foreach (var jf in jsonFiles)
                     {
-                        string src = Path.Combine(legacyDir, jf);
+                        string src = Path.Combine(LegacySearchDir, jf);
                         string dst = Path.Combine(RootDir, jf);
                         if (File.Exists(src) && !File.Exists(dst))
                             File.Copy(src, dst, false);

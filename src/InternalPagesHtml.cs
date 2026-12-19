@@ -864,6 +864,12 @@ namespace FindBrowser
             <div class='sr-words'><div class='sr-title'>Setup Wizard</div><div class='sr-detail'>Tailor your look, tab layout, search engine, and import from Arc, Ardia, Opera GX, Chrome, Edge, Zen, or Firefox</div></div>
             <div class='sr-control'><button class='pill-st filled' onclick=""act('openSetupWizard')"">Open Setup…</button></div>
           </div></div>
+          <div class='st-rule'></div>
+          <div class='sr'><div class='sr-main'>
+            <div class='sr-tile'><svg viewBox='0 0 16 16'><path d='M3.2 8a4.8 4.8 0 1 1 1.4 3.4M3.2 11.5V8h3.5'/></svg></div>
+            <div class='sr-words'><div class='sr-title'>Recover from old Search</div><div class='sr-detail'>Merge bookmarks, saved passwords, folders, spaces, history, and open tabs from your old Search browser without losing anything already in Find</div></div>
+            <div class='sr-control'><button class='pill-st' onclick=""act('recoverFromSearch')"">Recover…</button></div>
+          </div></div>
         </div>
       </div>
 
@@ -2096,7 +2102,7 @@ namespace FindBrowser
           <div class='sr'>
             <div class='sr-main'>
               <div class='sr-words'>
-                <div class='sr-title'>Find for Windows — v0.0059</div>
+                <div class='sr-title'>Find for Windows — v0.0060</div>
                 <div class='sr-detail'>Native Windows x64 + WebView2 browser with Oriel UI design tokens. Lightweight native executable, zero bundled Chromium or Electron overhead.</div>
               </div>
               <div class='sr-control'>

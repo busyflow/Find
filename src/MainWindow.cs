@@ -4185,6 +4185,17 @@ namespace FindBrowser
                 case "importBrowsers":
                     ShowImportDrawer();
                     break;
+                case "recoverFromSearch":
+                    string recMsg = Store.RecoverFromLegacySearch();
+                    _foldersLoaded = false;
+                    LoadSidebarFolders();
+                    RefreshSpaceHeader();
+                    RefreshSidebarFolders();
+                    RefreshTabRows();
+                    ApplyLayoutPreferences(false);
+                    settingsTab.RenderSettingsTab("general", scrollY);
+                    MessageBox.Show(recMsg, "Recover from old Search", MessageBoxButton.OK, MessageBoxImage.Information);
+                    break;
                 case "chooseSyncFolder":
                     Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
                     {
@@ -4481,7 +4492,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Find";
-            const string currentVersion = "0.0059";
+            const string currentVersion = "0.0060";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
