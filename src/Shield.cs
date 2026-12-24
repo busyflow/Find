@@ -778,24 +778,28 @@ namespace FindBrowser
 
           var mainVid = document.querySelector('video.html5-main-video');
           var isVidPlaying = !!(mainVid && (!mainVid.paused || mainVid.currentTime > 0) && mainVid.readyState >= 2);
-          var hasEnfEl = !!document.querySelector('ytd-enforcement-message-view-model');
+          var enfEl = document.querySelector('ytd-enforcement-message-view-model');
+          var hasVisibleEnf = !!(enfEl && getComputedStyle(enfEl).display !== 'none' && enfEl.offsetHeight > 0);
           var errScreenEl = document.getElementById('error-screen');
-          var errVisible = !!(errScreenEl && getComputedStyle(errScreenEl).display !== 'none' && (errScreenEl.offsetHeight > 0 || hasEnfEl));
+          var errVisible = !!(errScreenEl && getComputedStyle(errScreenEl).display !== 'none' && errScreenEl.offsetHeight > 0);
 
-          if (isVidPlaying && (hasEnfEl || errVisible)) {
+          if (isVidPlaying && (hasVisibleEnf || errVisible)) {
             revealYtPlayer();
             return;
           }
 
+          // Never trigger loadVideoById while a video is already playing or while the tab is hidden/backgrounded
+          if (isVidPlaying || document.hidden) return;
+
           var psStatus = resp && resp.playabilityStatus && resp.playabilityStatus.status;
-          if (psStatus === 'UNPLAYABLE' || psStatus === 'ERROR' || hasEnfEl) {
+          if (psStatus === 'UNPLAYABLE' || psStatus === 'ERROR' || hasVisibleEnf) {
             var errScr = resp && resp.playabilityStatus && resp.playabilityStatus.errorScreen;
             var hasCaptcha = !!(errScr && errScr.playerErrorMessageRenderer && errScr.playerErrorMessageRenderer.playerCaptchaViewModel);
             var errStr = '';
             try {
               errStr = JSON.stringify(errScr || '').toLowerCase();
             } catch (e) {}
-            var isAbBlock = hasEnfEl ||
+            var isAbBlock = hasVisibleEnf ||
               errStr.indexOf('3037019') >= 0 ||
               errStr.indexOf('web_page_type_unknown') >= 0 ||
               errStr.indexOf('something went wrong') >= 0 ||
@@ -805,7 +809,7 @@ namespace FindBrowser
               errStr.indexOf('allowlist') >= 0 ||
               errStr.indexOf('enforcement') >= 0;
             if (!hasCaptcha && isAbBlock) {
-              var vidId = (resp && resp.videoDetails && resp.videoDetails.videoId) || (new URLSearchParams(location.search).get('v'));
+              var vidId = (new URLSearchParams(location.search).get('v')) || (resp && resp.videoDetails && resp.videoDetails.videoId);
               if (vidId && ytFallbacks.length > 0) {
                 var nextMode = ytFallbacks.shift();
                 var reloadKey = vidId + ':' + nextMode;
@@ -817,8 +821,6 @@ namespace FindBrowser
                   setTimeout(revealYtPlayer, 250);
                   setTimeout(revealYtPlayer, 800);
                 }
-              } else if (isVidPlaying) {
-                revealYtPlayer();
               }
             }
           }
@@ -833,6 +835,7 @@ namespace FindBrowser
       window.addEventListener('yt-navigate-finish', function() {
         ytFallbacks = ytFallbackList.slice();
         ytLastReloadKey = '';
+        applyYtClientMode('');
         scheduleYtClean();
       });
       try {

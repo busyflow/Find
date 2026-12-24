@@ -4769,7 +4769,7 @@ namespace FindBrowser
         private async Task CheckForUpdatesAsync()
         {
             const string repo = "busyflow/Find";
-            const string currentVersion = "0.0068";
+            const string currentVersion = "0.0069";
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
