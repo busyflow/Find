@@ -726,8 +726,68 @@ namespace FindBrowser
             return;
           }
 
-          var psStatus = resp && resp.playabilityStatus && resp.playabilityStatus.status;
+          function revealYtPlayer() {
+            try {
+              var changed = false;
+              var errScreen = document.getElementById('error-screen');
+              if (errScreen && getComputedStyle(errScreen).display !== 'none') {
+                errScreen.setAttribute('hidden', '');
+                errScreen.style.setProperty('display', 'none', 'important');
+                changed = true;
+              }
+              var enfNodes = document.querySelectorAll('ytd-enforcement-message-view-model, yt-playability-error-supported-renderers');
+              for (var i = 0; i < enfNodes.length; i++) {
+                var dlg = enfNodes[i].closest('tp-yt-paper-dialog');
+                if (dlg) {
+                  try { dlg.removeAttribute('opened'); } catch (e) {}
+                  dlg.style.setProperty('display', 'none', 'important');
+                  changed = true;
+                }
+                if (getComputedStyle(enfNodes[i]).display !== 'none') {
+                  enfNodes[i].style.setProperty('display', 'none', 'important');
+                  changed = true;
+                }
+              }
+              var bds = document.querySelectorAll('tp-yt-iron-overlay-backdrop');
+              for (var b = 0; b < bds.length; b++) {
+                try { bds[b].style.setProperty('display', 'none', 'important'); } catch (e) {}
+              }
+              var wf = document.querySelector('ytd-watch-flexy');
+              if (wf) {
+                if (wf.hasAttribute('player-unavailable')) { wf.removeAttribute('player-unavailable'); changed = true; }
+                if (wf.hasAttribute('unavailable')) { wf.removeAttribute('unavailable'); changed = true; }
+              }
+              var ids = ['player-container-outer', 'player-container-inner', 'player-container', 'ytd-player', 'movie_player', 'player-full-bleed-container'];
+              for (var p = 0; p < ids.length; p++) {
+                var pel = document.getElementById(ids[p]);
+                if (!pel) continue;
+                if (pel.hasAttribute('hidden')) { pel.removeAttribute('hidden'); changed = true; }
+                if (pel.style.display === 'none') { pel.style.removeProperty('display'); changed = true; }
+                if (getComputedStyle(pel).display === 'none') {
+                  pel.style.setProperty('display', 'block', 'important');
+                  changed = true;
+                }
+              }
+              if (changed) {
+                if (document.documentElement) document.documentElement.style.removeProperty('overflow');
+                if (document.body) document.body.style.removeProperty('overflow');
+                try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+              }
+            } catch (e) {}
+          }
+
+          var mainVid = document.querySelector('video.html5-main-video');
+          var isVidPlaying = !!(mainVid && (!mainVid.paused || mainVid.currentTime > 0) && mainVid.readyState >= 2);
           var hasEnfEl = !!document.querySelector('ytd-enforcement-message-view-model');
+          var errScreenEl = document.getElementById('error-screen');
+          var errVisible = !!(errScreenEl && getComputedStyle(errScreenEl).display !== 'none' && (errScreenEl.offsetHeight > 0 || hasEnfEl));
+
+          if (isVidPlaying && (hasEnfEl || errVisible)) {
+            revealYtPlayer();
+            return;
+          }
+
+          var psStatus = resp && resp.playabilityStatus && resp.playabilityStatus.status;
           if (psStatus === 'UNPLAYABLE' || psStatus === 'ERROR' || hasEnfEl) {
             var errScr = resp && resp.playabilityStatus && resp.playabilityStatus.errorScreen;
             var hasCaptcha = !!(errScr && errScr.playerErrorMessageRenderer && errScr.playerErrorMessageRenderer.playerCaptchaViewModel);
@@ -754,7 +814,11 @@ namespace FindBrowser
                   var startSec = (resp && resp.playerConfig && resp.playerConfig.playbackStartConfig && resp.playerConfig.playbackStartConfig.startSeconds) || parseInt(new URLSearchParams(location.search).get('t') || '0', 10) || 0;
                   applyYtClientMode(nextMode);
                   try { player.loadVideoById(vidId, startSec); } catch (e) {}
+                  setTimeout(revealYtPlayer, 250);
+                  setTimeout(revealYtPlayer, 800);
                 }
+              } else if (isVidPlaying) {
+                revealYtPlayer();
               }
             }
           }
@@ -776,11 +840,17 @@ namespace FindBrowser
         ytMo.observe(document.documentElement || document, { childList: true, subtree: true });
       } catch (e) {}
 
-      // Fallback SSAI fast ad-skipper (only activates if an ad stream actually plays)
+      // Fallback SSAI fast ad-skipper + ensure player is visible when video starts playing
       var held = new WeakMap();
       function look(event) {
         var video = event.target;
         if (!(video instanceof HTMLVideoElement)) return;
+        if ((event.type === 'playing' || event.type === 'timeupdate') && !video.paused && video.readyState >= 2) {
+          var es = document.getElementById('error-screen');
+          if (es && getComputedStyle(es).display !== 'none') {
+            scheduleYtClean();
+          }
+        }
         var player = video.closest('.html5-video-player');
         var ad = !!player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
         var was = held.get(video);
