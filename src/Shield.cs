@@ -42,6 +42,9 @@ namespace FindBrowser
             "improvedigital.com", "districtm.io", "emxdgt.com", "yieldlove.com",
             "onetag-sys.com", "richaudience.com", "unruly.co", "adyoulike.com",
             "adblockanalytics.com", "blockthrough.com", "getadmiral.com", "admiral.com",
+            "blockadblock.com", "fuckadblock.com", "detectadblock.com", "adback.co",
+            "adshield.com", "ad-shield.io", "pagefair.com", "pagefair.net",
+            "antiadblocksystems.com", "error-report.com", "uponit.com", "bidgear.com",
             "infolinks.com", "buysellads.com", "carbonads.net", "servedby-buysellads.com",
             "ethicalads.io", "revjet.com", "lkqd.net", "spotx.tv", "an.yandex.ru",
             "yastatic.net", "adfox.ru", "begun.ru", "ads.pubmatic.com", "prebid.org",
@@ -178,11 +181,148 @@ namespace FindBrowser
             "shreddit-dynamic-ad-link", "comment-tree-ad", ".promotedlink"
         };
 
+        // YouTube-specific ad & enforcement containers (keeps generic bait classes untouched on YouTube)
+        public static readonly string[] YouTubeSlots = new[]
+        {
+            "ytd-ad-slot-renderer", "ytd-in-feed-ad-layout-renderer",
+            "ytd-promoted-sparkles-web-renderer", "ytd-promoted-sparkles-text-search-renderer",
+            "ytd-promoted-video-renderer", "ytd-display-ad-renderer",
+            "ytd-companion-slot-renderer", "ytd-action-companion-ad-renderer",
+            "ytd-banner-promo-renderer", "ytd-statement-banner-renderer",
+            "ytd-enforcement-message-view-model", "ytd-merch-shelf-renderer",
+            "ytd-engagement-panel-section-list-renderer[target-id=\"engagement-panel-ads\"]",
+            "#player-ads", "#masthead-ad", ".ytp-ad-overlay-container",
+            ".ytp-ad-message-container", ".ytd-mealbar-promo-renderer"
+        };
+
         public static readonly string[] YouTubeBlockedPaths = new[]
         {
             "/api/stats/ads", "/pagead/", "/ptracking", "/get_midroll_info",
             "/youtubei/v1/player/ad_break", "/pcs/activeview"
         };
+
+        // 1x1 transparent GIF returned for blocked ad/tracker images so img.onerror never triggers anti-adblock
+        private static readonly byte[] TransparentGifBytes = new byte[]
+        {
+            0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x00,
+            0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02,
+            0x44, 0x01, 0x00, 0x3B
+        };
+
+        private static readonly byte[] EmptyBytes = new byte[0];
+        private static readonly byte[] EmptyJsBytes = System.Text.Encoding.UTF8.GetBytes("/* */");
+        private static readonly byte[] EmptyJsonBytes = System.Text.Encoding.UTF8.GetBytes("{}");
+        private static readonly byte[] EmptyHtmlBytes = System.Text.Encoding.UTF8.GetBytes("<!doctype html><html><head></head><body></body></html>");
+
+        private static readonly byte[] SurrogateAdStatusJs = System.Text.Encoding.UTF8.GetBytes(
+            "window.google_ad_status=1;");
+
+        private static readonly byte[] SurrogateAdsByGoogleJs = System.Text.Encoding.UTF8.GetBytes(
+            "(function(){var a=window.adsbygoogle=window.adsbygoogle||[];a.loaded=true;a.push=function(){return 0;};})();");
+
+        private static readonly byte[] SurrogateGptJs = System.Text.Encoding.UTF8.GetBytes(
+            "(function(){var noop=function(){return slot;};var slot={addService:noop,clearCategoryExclusions:noop,clearTargeting:noop,defineSizeMapping:noop,get:function(){return null;},getAdUnitPath:function(){return '';},getAttributeKeys:function(){return [];},getCategoryExclusions:function(){return [];},getDomId:function(){return '';},getResponseInformation:function(){return null;},getSlotElementId:function(){return '';},getTargeting:function(){return [];},getTargetingKeys:function(){return [];},set:noop,setCategoryExclusion:noop,setClickUrl:noop,setCollapseEmptyDiv:noop,setForceSafeFrame:noop,setSafeFrameConfig:noop,setTargeting:noop,updateTargetingFromMap:noop};var pubads={addEventListener:function(){return pubads;},clear:function(){},clearCategoryExclusions:function(){return pubads;},clearTagForChildDirectedTreatment:function(){return pubads;},clearTargeting:function(){return pubads;},collapseEmptyDivs:function(){},defineOutOfPagePassback:function(){return slot;},definePassback:function(){return slot;},disableInitialLoad:function(){},display:function(){},enableAsyncRendering:function(){},enableSingleRequest:function(){},enableSyncRendering:function(){},enableVideoAds:function(){},get:function(){return null;},getAttributeKeys:function(){return [];},getSlots:function(){return [];},getTargeting:function(){return [];},getTargetingKeys:function(){return [];},isInitialLoadDisabled:function(){return true;},refresh:function(){},removeEventListener:function(){return false;},set:function(){return pubads;},setCategoryExclusion:function(){return pubads;},setCentering:function(){},setCookieOptions:function(){return pubads;},setForceSafeFrame:function(){return pubads;},setLocation:function(){return pubads;},setPrivacySettings:function(){return pubads;},setPublisherProvidedId:function(){return pubads;},setRequestNonPersonalizedAds:function(){return pubads;},setSafeFrameConfig:function(){return pubads;},setTagForChildDirectedTreatment:function(){return pubads;},setTargeting:function(){return pubads;},setVideoContent:function(){},updateCorrelator:function(){}};var g=window.googletag=window.googletag||{};g.apiReady=true;g.pubadsReady=true;g.pubads=function(){return pubads;};g.companionAds=function(){return {setRefreshUnfilledSlots:function(){}};};g.content=function(){return {setContent:function(){}};};g.defineSlot=function(){return slot;};g.defineOutOfPageSlot=function(){return slot;};g.destroySlots=function(){return true;};g.display=function(){};g.enableServices=function(){};g.getVersion=function(){return '20260101';};g.openConsole=function(){};g.setAdIframeTitle=function(){};g.sizeMapping=function(){var m={addSize:function(){return m;},build:function(){return [];}};return m;};var q=Array.isArray(g.cmd)?g.cmd.slice():[];g.cmd={push:function(f){try{if(typeof f==='function')f();}catch(e){}return 1;}};for(var i=0;i<q.length;i++){g.cmd.push(q[i]);}})();");
+
+        private static readonly byte[] SurrogateImaJs = System.Text.Encoding.UTF8.GetBytes(
+            "(function(){var g=window.google=window.google||{};if(g.ima)return;function Noop(){}Noop.prototype.addEventListener=function(){};Noop.prototype.removeEventListener=function(){};Noop.prototype.destroy=function(){};Noop.prototype.init=function(){};Noop.prototype.start=function(){};Noop.prototype.getCuePoints=function(){return [];};Noop.prototype.resize=function(){};Noop.prototype.setVolume=function(){};Noop.prototype.getVolume=function(){return 1;};Noop.prototype.contentComplete=function(){};Noop.prototype.requestAds=function(){};Noop.prototype.getSettings=function(){return {setVpaidMode:function(){},setLocale:function(){},setPlayerType:function(){},setPlayerVersion:function(){},setAutoPlayAdBreaks:function(){},setNumRedirects:function(){},setDisableCustomPlaybackForIOS10Plus:function(){}};};g.ima={AdDisplayContainer:Noop,AdsLoader:Noop,AdsManager:Noop,AdsRequest:Noop,AdsRenderingSettings:Noop,ImaSdkSettings:{VpaidMode:{DISABLED:0,ENABLED:1,INSECURE:2}},ViewMode:{NORMAL:'normal',FULLSCREEN:'fullscreen'},AdEvent:{Type:{ALL_ADS_COMPLETED:'allAdsCompleted',COMPLETE:'complete',CONTENT_PAUSE_REQUESTED:'contentPauseRequested',CONTENT_RESUME_REQUESTED:'contentResumeRequested',LOADED:'loaded',STARTED:'started'}},AdErrorEvent:{Type:{AD_ERROR:'adError'}},AdsManagerLoadedEvent:{Type:{ADS_MANAGER_LOADED:'adsManagerLoaded'}},settings:new Noop().getSettings()};})();");
+
+        private static readonly byte[] SurrogateAnalyticsJs = System.Text.Encoding.UTF8.GetBytes(
+            "(function(){var ga=window.ga=window.ga||function(){var a=arguments;var last=a[a.length-1];if(last&&typeof last==='object'&&typeof last.hitCallback==='function'){try{last.hitCallback();}catch(e){}}};ga.l=+new Date();ga.loaded=true;if(!window.gtag){window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};}})();");
+
+        private static readonly byte[] SurrogateAntiAdblockJs = System.Text.Encoding.UTF8.GetBytes(
+            "(function(){window.canRunAds=true;window.isAdBlockActive=false;window.adblock=false;window.adBlockDetected=false;window.google_ad_status=1;var stub={on:function(d,f){if(!d&&typeof f==='function'){try{f();}catch(e){}}return stub;},onDetected:function(){return stub;},onNotDetected:function(f){if(typeof f==='function'){try{f();}catch(e){}}return stub;},check:function(){return false;},setOption:function(){return stub;},clearEvent:function(){return stub;}};window.fuckAdBlock=window.blockAdBlock=window.sniffAdBlock=stub;})();");
+
+        // Returns a stealth 200 OK surrogate response instead of a detectable 403 block error
+        public static void GetStealthResponse(string requestUrl, string resourceContextName, out int statusCode, out string reasonPhrase, out string contentType, out byte[] body)
+        {
+            statusCode = 200;
+            reasonPhrase = "OK";
+            string low = (requestUrl ?? "").ToLowerInvariant();
+            string ctx = (resourceContextName ?? "").ToLowerInvariant();
+
+            if (low.IndexOf("/instream/ad_status.js", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = SurrogateAdStatusJs;
+                return;
+            }
+            if (low.IndexOf("adsbygoogle", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = SurrogateAdsByGoogleJs;
+                return;
+            }
+            if (low.IndexOf("/tag/js/gpt.js", StringComparison.Ordinal) >= 0 || low.IndexOf("pubads_impl", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = SurrogateGptJs;
+                return;
+            }
+            if (low.IndexOf("ima3", StringComparison.Ordinal) >= 0 && low.IndexOf(".js", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = SurrogateImaJs;
+                return;
+            }
+            if (low.IndexOf("google-analytics.com/analytics.js", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("googletagmanager.com/gtag/js", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("googletagmanager.com/gtm.js", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = SurrogateAnalyticsJs;
+                return;
+            }
+            if (low.IndexOf("admiral", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("blockadblock", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("fuckadblock", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("detectadblock", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("/ads.js", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = SurrogateAntiAdblockJs;
+                return;
+            }
+            if (low.IndexOf("/youtubei/v1/player/ad_break", StringComparison.Ordinal) >= 0 ||
+                low.IndexOf("/get_midroll_info", StringComparison.Ordinal) >= 0)
+            {
+                contentType = "application/json; charset=utf-8";
+                body = EmptyJsonBytes;
+                return;
+            }
+            if (ctx == "image" || low.EndsWith(".gif") || low.EndsWith(".png") || low.EndsWith(".jpg") || low.EndsWith(".webp"))
+            {
+                contentType = "image/gif";
+                body = TransparentGifBytes;
+                return;
+            }
+            if (ctx == "script" || low.IndexOf(".js?", StringComparison.Ordinal) >= 0 || low.EndsWith(".js"))
+            {
+                contentType = "application/javascript; charset=utf-8";
+                body = EmptyJsBytes;
+                return;
+            }
+            if (ctx == "stylesheet" || low.EndsWith(".css"))
+            {
+                contentType = "text/css; charset=utf-8";
+                body = EmptyJsBytes;
+                return;
+            }
+            if (ctx == "document")
+            {
+                contentType = "text/html; charset=utf-8";
+                body = EmptyHtmlBytes;
+                return;
+            }
+            if (ctx == "fetch" || ctx == "xmlhttprequest")
+            {
+                contentType = "application/json; charset=utf-8";
+                body = EmptyJsonBytes;
+                return;
+            }
+            contentType = "text/plain; charset=utf-8";
+            body = EmptyBytes;
+        }
 
         private static bool MatchesHostSet(HashSet<string> set, string host)
         {
@@ -309,9 +449,12 @@ namespace FindBrowser
                 return true;
             }
 
-            // Allow YouTube's instream ad_status.js check so playback doesn't stall
+            // Serve YouTube's instream ad_status.js locally via stealth 200 OK surrogate (window.google_ad_status=1)
             if (reqHost == "static.doubleclick.net" && reqPathAndQuery.StartsWith("/instream/ad_status.js", StringComparison.OrdinalIgnoreCase))
-                return false;
+            {
+                BlockedCountTotal++;
+                return true;
+            }
 
             // YouTube specific ad endpoints
             if (reqHost == "youtube.com" || reqHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase))
@@ -385,6 +528,11 @@ namespace FindBrowser
         {
             if (!Store.Prefs.ShieldEnabled || IsPaused(host)) return "";
             string h = Store.NormalizeHost(host);
+
+            // On YouTube, use ONLY YouTube-specific ad/enforcement selectors so generic bait elements stay invisible to detectors
+            if (h == "youtube.com" || h.EndsWith(".youtube.com") || h == "youtube-nocookie.com" || h.EndsWith(".youtube-nocookie.com"))
+                return string.Join(", ", YouTubeSlots) + " { display: none !important; visibility: hidden !important; pointer-events: none !important; }";
+
             List<string> selectors = new List<string>(CosmeticSlots);
 
             if (h.EndsWith("reddit.com"))
@@ -403,14 +551,35 @@ namespace FindBrowser
             return string.Join(", ", selectors) + " { display: none !important; visibility: hidden !important; pointer-events: none !important; }";
         }
 
-        // Fast, lightweight in-page Shield:
-        // 1. YouTube instant ad-skipper
-        // 2. Hardened window.open popup/popunder blocker (blocks unsolicited, blank, and ad popups)
-        // 3. Synthetic off-screen <a target="_blank">.click() popunder blocker
-        // 4. Capture-phase invisible clickjack overlay buster (removes transparent trap layers over buttons)
-        // 5. Lightweight interstitial/ad-modal & scroll-lock cleaner (throttled, zero lag)
+        // Fast, lightweight, stealth in-page Shield:
+        // 1. YouTube stealth JSON pruner (adPlacements/playerAds/adSlots/enforcement) + modal auto-dismisser + SSAI fallback skipper
+        // 2. General anti-adblock variable/stub defuser (satisfies common bait checks cleanly)
+        // 3. Hardened window.open popup/popunder blocker (blocks unsolicited, blank, and ad popups)
+        // 4. Synthetic off-screen <a target="_blank">.click() popunder blocker
+        // 5. Capture-phase invisible clickjack overlay buster (removes transparent trap layers over buttons)
+        // 6. Lightweight interstitial/ad-modal & scroll-lock cleaner (throttled, zero lag)
         public static string GetStartupScript()
         {
+            return GetStartupScript(true, null);
+        }
+
+        public static string GetStartupScript(bool enabled, IEnumerable<string> pausedHosts)
+        {
+            var pausedArr = new System.Text.StringBuilder("[");
+            if (pausedHosts != null)
+            {
+                bool first = true;
+                foreach (var ph in pausedHosts)
+                {
+                    if (string.IsNullOrWhiteSpace(ph)) continue;
+                    string clean = ph.Trim().ToLowerInvariant().Replace("\\", "\\\\").Replace("'", "\\'");
+                    if (!first) pausedArr.Append(",");
+                    pausedArr.Append("'").Append(clean).Append("'");
+                    first = false;
+                }
+            }
+            pausedArr.Append("]");
+
             return @"
 (function() {
   if (!window.__officeSheet) {
@@ -433,41 +602,200 @@ namespace FindBrowser
     };
   }
 
+  if (" + (enabled ? "false" : "true") + @") return;
+
   var host = (location.hostname || '').toLowerCase();
+  var normHost = host.indexOf('www.') === 0 ? host.slice(4) : host;
+  var pausedHosts = " + pausedArr.ToString() + @";
+  if (pausedHosts.indexOf(normHost) >= 0 || pausedHosts.indexOf(host) >= 0) return;
+
   var isCoreApp = /(^|\.)(youtube\.com|youtu\.be|google\.com|github\.com|microsoft\.com|live\.com|office\.com|discord\.com|twitch\.tv|notion\.so|figma\.com|slack\.com)$/.test(host);
 
-  // 1. YouTube fast ad skipper
-  if (host.indexOf('youtube.com') >= 0) {
-    var held = new WeakMap();
-    function look(event) {
-      var video = event.target;
-      if (!(video instanceof HTMLVideoElement)) return;
-      var player = video.closest('.html5-video-player');
-      var ad = !!player && player.classList.contains('ad-showing');
-      var was = held.get(video);
-      try {
-        if (ad) {
-          if (!was) {
-            was = { muted: video.muted, rate: video.playbackRate };
-            held.set(video, was);
-            video.muted = true;
+  // 1. YouTube stealth ad & anti-adblock enforcement defuser
+  if (host === 'youtube.com' || host.slice(-12) === '.youtube.com' || host === 'youtube-nocookie.com' || host.slice(-21) === '.youtube-nocookie.com') {
+    if (!window.__findYtStealthInstalled) {
+      window.__findYtStealthInstalled = true;
+      try { window.google_ad_status = 1; } catch (e) {}
+
+      function isEnforcementPopup(action) {
+        if (!action || typeof action !== 'object') return false;
+        var p = action.openPopupAction && action.openPopupAction.popup;
+        if (!p || typeof p !== 'object') return false;
+        return !!(p.enforcementMessageViewModel || p.bkaEnforcementMessageViewModel || p.mealbarPromoRenderer);
+      }
+
+      function pruneYt(obj) {
+        if (!obj || typeof obj !== 'object') return obj;
+        try {
+          if (Array.isArray(obj.adPlacements)) obj.adPlacements = [];
+          if (Array.isArray(obj.playerAds)) obj.playerAds = [];
+          if (Array.isArray(obj.adSlots)) obj.adSlots = [];
+          if ('adBreakHeartbeatParams' in obj) delete obj.adBreakHeartbeatParams;
+
+          if (obj.auxiliaryUi && obj.auxiliaryUi.messageRenderers) {
+            var mr = obj.auxiliaryUi.messageRenderers;
+            if ('bkaEnforcementMessageViewModel' in mr) delete mr.bkaEnforcementMessageViewModel;
+            if ('enforcementMessageViewModel' in mr) delete mr.enforcementMessageViewModel;
           }
-          if (video.playbackRate !== 16) video.playbackRate = 16;
-          var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
-          if (skipBtn) skipBtn.click();
-        } else if (was) {
-          held.delete(video);
-          video.playbackRate = was.rate;
-          video.muted = was.muted;
+
+          if (Array.isArray(obj.onResponseReceivedActions)) {
+            obj.onResponseReceivedActions = obj.onResponseReceivedActions.filter(function(a) { return !isEnforcementPopup(a); });
+          }
+          if (Array.isArray(obj.onResponseReceivedEndpoints)) {
+            obj.onResponseReceivedEndpoints = obj.onResponseReceivedEndpoints.filter(function(a) { return !isEnforcementPopup(a); });
+          }
+
+          if (obj.playerResponse && typeof obj.playerResponse === 'object') {
+            pruneYt(obj.playerResponse);
+          }
+
+          // Neutralize ytcfg anti-adblock experiment flags if present
+          var exp = obj.EXPERIMENT_FLAGS || (obj.webClientInfo && obj.webClientInfo.EXPERIMENT_FLAGS);
+          if (exp && typeof exp === 'object') {
+            var abKeys = ['ab_det_apb_b', 'ab_det_el_h', 'ab_det_fet_wr', 'ab_det_fet_wr_en', 'ab_det_gen_re', 'ab_pl_man', 'ab_sa_ef', 'ab_re_f', 'web_enable_ab_rsp_cl', 'web_enable_ab_em_rsp'];
+            for (var k = 0; k < abKeys.length; k++) {
+              if (abKeys[k] in exp) exp[abKeys[k]] = false;
+            }
+          }
+        } catch (e) {}
+        return obj;
+      }
+
+      function trapYtProp(prop) {
+        var cur = window[prop];
+        if (cur && typeof cur === 'object') pruneYt(cur);
+        try {
+          Object.defineProperty(window, prop, {
+            configurable: true,
+            enumerable: true,
+            get: function() { return cur; },
+            set: function(v) {
+              if (v && typeof v === 'object') pruneYt(v);
+              cur = v;
+            }
+          });
+        } catch (e) {}
+      }
+      trapYtProp('ytInitialPlayerResponse');
+      trapYtProp('ytInitialData');
+
+      // Prune SPA /youtubei/v1/player and /next payloads via JSON.parse & Response.prototype.json
+      try {
+        var origJsonParse = JSON.parse;
+        JSON.parse = function() {
+          var res = origJsonParse.apply(this, arguments);
+          if (res && typeof res === 'object' && !Array.isArray(res)) {
+            if ('adPlacements' in res || 'playerAds' in res || 'adSlots' in res || 'auxiliaryUi' in res || 'playerResponse' in res || 'onResponseReceivedActions' in res || 'onResponseReceivedEndpoints' in res || 'EXPERIMENT_FLAGS' in res) {
+              pruneYt(res);
+            }
+          }
+          return res;
+        };
+      } catch (e) {}
+
+      try {
+        if (window.Response && Response.prototype && Response.prototype.json) {
+          var origRespJson = Response.prototype.json;
+          Response.prototype.json = function() {
+            return origRespJson.apply(this, arguments).then(function(data) {
+              if (data && typeof data === 'object' && !Array.isArray(data)) {
+                if ('adPlacements' in data || 'playerAds' in data || 'adSlots' in data || 'auxiliaryUi' in data || 'playerResponse' in data || 'onResponseReceivedActions' in data || 'onResponseReceivedEndpoints' in data) {
+                  pruneYt(data);
+                }
+              }
+              return data;
+            });
+          };
         }
       } catch (e) {}
+
+      // Safety net: dismiss any enforcement popup if rendered and resume paused video
+      var ytCleanQueued = false;
+      function dismissYtEnforcement() {
+        ytCleanQueued = false;
+        try {
+          var enf = document.querySelectorAll('ytd-enforcement-message-view-model');
+          var dismissed = false;
+          for (var i = 0; i < enf.length; i++) {
+            var dlg = enf[i].closest('tp-yt-paper-dialog, ytd-popup-container > *');
+            if (dlg) {
+              try { dlg.removeAttribute('opened'); } catch (e) {}
+              dlg.style.setProperty('display', 'none', 'important');
+              try { dlg.remove(); } catch (e) {}
+            } else {
+              enf[i].remove();
+            }
+            dismissed = true;
+          }
+          if (dismissed) {
+            var bds = document.querySelectorAll('tp-yt-iron-overlay-backdrop');
+            for (var b = 0; b < bds.length; b++) {
+              try { bds[b].remove(); } catch (e) {}
+            }
+            if (document.documentElement) document.documentElement.style.removeProperty('overflow');
+            if (document.body) document.body.style.removeProperty('overflow');
+            var vid = document.querySelector('video.html5-main-video');
+            if (vid && vid.paused && !vid.ended && vid.readyState >= 2) {
+              try { var pr = vid.play(); if (pr && pr.catch) pr.catch(function(){}); } catch (e) {}
+            }
+          }
+        } catch (e) {}
+      }
+      function scheduleYtClean() {
+        if (ytCleanQueued) return;
+        ytCleanQueued = true;
+        setTimeout(dismissYtEnforcement, 120);
+      }
+      try {
+        var ytMo = new MutationObserver(scheduleYtClean);
+        ytMo.observe(document.documentElement || document, { childList: true, subtree: true });
+      } catch (e) {}
+
+      // Fallback SSAI fast ad-skipper (only activates if an ad stream actually plays)
+      var held = new WeakMap();
+      function look(event) {
+        var video = event.target;
+        if (!(video instanceof HTMLVideoElement)) return;
+        var player = video.closest('.html5-video-player');
+        var ad = !!player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
+        var was = held.get(video);
+        try {
+          if (ad) {
+            if (!was) {
+              was = { muted: video.muted, rate: video.playbackRate };
+              held.set(video, was);
+              video.muted = true;
+            }
+            if (isFinite(video.duration) && video.duration > 0.5 && video.duration < 600 && video.currentTime < video.duration - 0.15) {
+              try { video.currentTime = video.duration - 0.1; } catch (e) {}
+            }
+            if (video.playbackRate !== 16) video.playbackRate = 16;
+            var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[id^=""skip-button""]');
+            if (skipBtn) skipBtn.click();
+          } else if (was) {
+            held.delete(video);
+            video.playbackRate = was.rate;
+            video.muted = was.muted;
+          }
+        } catch (e) {}
+      }
+      ['playing', 'timeupdate', 'durationchange', 'emptied'].forEach(function (type) {
+        document.addEventListener(type, look, true);
+      });
     }
-    ['playing', 'timeupdate', 'durationchange', 'emptied'].forEach(function (type) {
-      document.addEventListener(type, look, true);
-    });
   }
 
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+
+  // 2. General anti-adblock property defuser (satisfies common detection checks without breaking pages)
+  if (!isCoreApp && !window.__findAntiDetectInstalled) {
+    window.__findAntiDetectInstalled = true;
+    try {
+      if (typeof window.canRunAds === 'undefined') window.canRunAds = true;
+      if (typeof window.isAdBlockActive === 'undefined') window.isAdBlockActive = false;
+      if (typeof window.google_ad_status === 'undefined') window.google_ad_status = 1;
+    } catch (e) {}
+  }
   if (window.__findAntiPopupInstalled) return;
   window.__findAntiPopupInstalled = true;
 

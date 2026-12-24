@@ -266,7 +266,8 @@ namespace FindBrowser
 
             // Combine all startup scripts into ONE single document-created script (5x less per-iframe JS overhead!)
             var sbInit = new System.Text.StringBuilder(2048);
-            sbInit.Append(Shield.GetStartupScript()).Append("\n");
+            bool shieldOn = Store.Prefs == null || Store.Prefs.ShieldEnabled;
+            sbInit.Append(Shield.GetStartupScript(shieldOn, Store.Prefs != null ? Store.Prefs.ShieldPausedHosts : null)).Append("\n");
             sbInit.Append(PageFeatures.CurtainPickerBootstrapScript).Append("\n");
             if ((Store.Prefs != null && Store.Prefs.AntiFingerprinting) || IsPrivate)
             {
@@ -306,12 +307,12 @@ namespace FindBrowser
                         e.Request.Headers.SetHeader("DNT", "1");
                     }
 
-                    // Block HTML <a ping="..."> click-tracker pings
+                    // Block HTML <a ping="..."> click-tracker pings stealthily (200 OK instead of 403)
                     if (e.ResourceContext == CoreWebView2WebResourceContext.Ping &&
                         (IsPrivate || (Store.Prefs != null && (Store.Prefs.ShieldEnabled || Store.Prefs.PreventCrossSiteTracking))))
                     {
                         Shield.BlockedCountTotal++;
-                        e.Response = core.Environment.CreateWebResourceResponse(Stream.Null, 403, "Blocked Ping Tracker", "");
+                        e.Response = core.Environment.CreateWebResourceResponse(Stream.Null, 200, "OK", "Content-Type: text/plain\r\nAccess-Control-Allow-Origin: *");
                         return;
                     }
 
@@ -337,7 +338,24 @@ namespace FindBrowser
 
                     if (Shield.ShouldBlockRequest(e.Request.Uri, Url))
                     {
-                        e.Response = core.Environment.CreateWebResourceResponse(Stream.Null, 403, "Blocked by Find Shield", "");
+                        int statusCode;
+                        string reasonPhrase, contentType;
+                        byte[] body;
+                        Shield.GetStealthResponse(e.Request.Uri, e.ResourceContext.ToString(), out statusCode, out reasonPhrase, out contentType, out body);
+                        string origin = "";
+                        try
+                        {
+                            if (e.Request.Headers.Contains("Origin"))
+                                origin = e.Request.Headers.GetHeader("Origin");
+                        }
+                        catch { }
+                        string respHeaders = "Content-Type: " + contentType + "\r\nCache-Control: no-store";
+                        if (!string.IsNullOrEmpty(origin))
+                            respHeaders += "\r\nAccess-Control-Allow-Origin: " + origin + "\r\nAccess-Control-Allow-Credentials: true";
+                        else
+                            respHeaders += "\r\nAccess-Control-Allow-Origin: *";
+                        Stream bodyStream = (body != null && body.Length > 0) ? (Stream)new MemoryStream(body, false) : Stream.Null;
+                        e.Response = core.Environment.CreateWebResourceResponse(bodyStream, statusCode, reasonPhrase, respHeaders);
                     }
                 }
                 catch { }
