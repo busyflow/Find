@@ -181,7 +181,7 @@ namespace FindBrowser
             "shreddit-dynamic-ad-link", "comment-tree-ad", ".promotedlink"
         };
 
-        // YouTube-specific ad & enforcement containers (keeps #player-ads and generic bait classes untouched per uBO quick-fixes)
+        // YouTube-specific feed/overlay ad containers (never hide #player-ads or ytd-enforcement-message-view-model, which triggers error 282054944)
         public static readonly string[] YouTubeSlots = new[]
         {
             "ytd-ad-slot-renderer", "ytd-in-feed-ad-layout-renderer",
@@ -189,7 +189,7 @@ namespace FindBrowser
             "ytd-promoted-video-renderer", "ytd-display-ad-renderer",
             "ytd-companion-slot-renderer", "ytd-action-companion-ad-renderer",
             "ytd-banner-promo-renderer", "ytd-statement-banner-renderer",
-            "ytd-enforcement-message-view-model", "ytd-merch-shelf-renderer",
+            "ytd-merch-shelf-renderer",
             "ytd-engagement-panel-section-list-renderer[target-id=\"engagement-panel-ads\"]",
             "#masthead-ad", ".ytp-ad-overlay-container",
             ".ytp-ad-message-container", ".ytd-mealbar-promo-renderer"
@@ -449,40 +449,15 @@ namespace FindBrowser
                 return true;
             }
 
-            // Serve YouTube's instream ad_status.js locally via stealth 200 OK surrogate (window.google_ad_status=1)
+            // Allow YouTube's instream ad_status.js check untouched so playback integrity passes
             if (reqHost == "static.doubleclick.net" && reqPathAndQuery.StartsWith("/instream/ad_status.js", StringComparison.OrdinalIgnoreCase))
-            {
-                BlockedCountTotal++;
-                return true;
-            }
+                return false;
 
-            // YouTube specific ad endpoints
-            if (reqHost == "youtube.com" || reqHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase))
-            {
-                foreach (var ytPath in YouTubeBlockedPaths)
-                {
-                    if (reqPathAndQuery.StartsWith(ytPath, StringComparison.OrdinalIgnoreCase))
-                    {
-                        BlockedCountTotal++;
-                        return true;
-                    }
-                }
-                if (reqPathAndQuery.StartsWith("/api/stats/qoe?", StringComparison.OrdinalIgnoreCase) &&
-                    reqPathAndQuery.IndexOf("adformat=", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    BlockedCountTotal++;
-                    return true;
-                }
-            }
-
+            // Leave YouTube first-party endpoints untouched (ads are pruned cleanly in JSON; blocking YT's own endpoints triggers anti-adblock / error 282054944)
             bool pageIsYt = pageHost == "youtube.com" || pageHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
                             pageHost == "youtube-nocookie.com" || pageHost.EndsWith(".youtube-nocookie.com", StringComparison.OrdinalIgnoreCase);
-            if (pageIsYt &&
-                (reqHost == "imasdk.googleapis.com" || ((reqHost == "google.com" || reqHost.EndsWith(".google.com", StringComparison.OrdinalIgnoreCase)) && reqPathAndQuery.StartsWith("/pagead/"))))
-            {
-                BlockedCountTotal++;
-                return true;
-            }
+            if (pageIsYt && (reqHost == "youtube.com" || reqHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase)))
+                return false;
 
             // First-party requests are untouched for speed and site compatibility
             string reqDomain = Store.RegistrableDomain(reqHost);
@@ -634,35 +609,13 @@ namespace FindBrowser
         });
       } catch (e) {}
 
-      function isEnforcementPopup(action) {
-        if (!action || typeof action !== 'object') return false;
-        var p = action.openPopupAction && action.openPopupAction.popup;
-        if (!p || typeof p !== 'object') return false;
-        return !!(p.enforcementMessageViewModel || p.bkaEnforcementMessageViewModel || p.mealbarPromoRenderer);
-      }
-
-      // Delete ad keys cleanly (never replace with empty arrays, never mutate EXPERIMENT_FLAGS)
+      // Delete ONLY ad scheduling keys (never strip bkaEnforcementMessageViewModel / auxiliaryUi / EXPERIMENT_FLAGS, which triggers error 282054944)
       function pruneYt(obj) {
         if (!obj || typeof obj !== 'object') return obj;
         try {
           if ('adPlacements' in obj) delete obj.adPlacements;
           if ('playerAds' in obj) delete obj.playerAds;
           if ('adSlots' in obj) delete obj.adSlots;
-          if ('adBreakHeartbeatParams' in obj) delete obj.adBreakHeartbeatParams;
-
-          if (obj.auxiliaryUi && obj.auxiliaryUi.messageRenderers) {
-            var mr = obj.auxiliaryUi.messageRenderers;
-            if ('bkaEnforcementMessageViewModel' in mr) delete mr.bkaEnforcementMessageViewModel;
-            if ('enforcementMessageViewModel' in mr) delete mr.enforcementMessageViewModel;
-          }
-
-          if (Array.isArray(obj.onResponseReceivedActions)) {
-            obj.onResponseReceivedActions = obj.onResponseReceivedActions.filter(function(a) { return !isEnforcementPopup(a); });
-          }
-          if (Array.isArray(obj.onResponseReceivedEndpoints)) {
-            obj.onResponseReceivedEndpoints = obj.onResponseReceivedEndpoints.filter(function(a) { return !isEnforcementPopup(a); });
-          }
-
           if (obj.playerResponse && typeof obj.playerResponse === 'object') {
             pruneYt(obj.playerResponse);
           }
@@ -672,9 +625,7 @@ namespace FindBrowser
 
       function hasYtAdKeys(o) {
         return o && typeof o === 'object' && !Array.isArray(o) && (
-          'adPlacements' in o || 'playerAds' in o || 'adSlots' in o ||
-          'auxiliaryUi' in o || 'playerResponse' in o ||
-          'onResponseReceivedActions' in o || 'onResponseReceivedEndpoints' in o
+          'adPlacements' in o || 'playerAds' in o || 'adSlots' in o || 'playerResponse' in o
         );
       }
 
@@ -760,34 +711,7 @@ namespace FindBrowser
             pruneYt(window.ytInitialPlayerResponse);
           }
 
-          // Dismiss any enforcement dialog and resume video
-          var enf = document.querySelectorAll('ytd-enforcement-message-view-model');
-          var dismissed = false;
-          for (var i = 0; i < enf.length; i++) {
-            var dlg = enf[i].closest('tp-yt-paper-dialog, ytd-popup-container > *');
-            if (dlg) {
-              try { dlg.removeAttribute('opened'); } catch (e) {}
-              dlg.style.setProperty('display', 'none', 'important');
-              try { dlg.remove(); } catch (e) {}
-            } else {
-              enf[i].remove();
-            }
-            dismissed = true;
-          }
-          if (dismissed) {
-            var bds = document.querySelectorAll('tp-yt-iron-overlay-backdrop');
-            for (var b = 0; b < bds.length; b++) {
-              try { bds[b].remove(); } catch (e) {}
-            }
-            if (document.documentElement) document.documentElement.style.removeProperty('overflow');
-            if (document.body) document.body.style.removeProperty('overflow');
-            var vid = document.querySelector('video.html5-main-video');
-            if (vid && vid.paused && !vid.ended && vid.readyState >= 2) {
-              try { var pr = vid.play(); if (pr && pr.catch) pr.catch(function(){}); } catch (e) {}
-            }
-          }
-
-          // Recover automatically if YouTube shows UNPLAYABLE ('Something went wrong') or SSAP ad
+          // Recover automatically if YouTube shows UNPLAYABLE / ERROR ('Something went wrong' / 282054944) or SSAP ad
           var isWatch = location.href.indexOf('/watch?') >= 0 || location.href.indexOf('/embed/') >= 0;
           if (!isWatch) {
             ytFallbacks = ytFallbackList.slice();
@@ -805,14 +729,15 @@ namespace FindBrowser
             return;
           }
 
-          if (resp && resp.playabilityStatus && resp.playabilityStatus.status === 'UNPLAYABLE') {
+          var psStatus = resp && resp.playabilityStatus && resp.playabilityStatus.status;
+          if (psStatus === 'UNPLAYABLE' || psStatus === 'ERROR') {
             var errScr = resp.playabilityStatus.errorScreen;
             var hasCaptcha = !!(errScr && errScr.playerErrorMessageRenderer && errScr.playerErrorMessageRenderer.playerCaptchaViewModel);
             var errStr = '';
             try {
-              errStr = JSON.stringify((errScr && errScr.playerErrorMessageRenderer && errScr.playerErrorMessageRenderer.subreason && errScr.playerErrorMessageRenderer.subreason.runs) || (errScr && errScr.playerInterstitialRenderer) || '');
+              errStr = JSON.stringify(errScr || '');
             } catch (e) {}
-            if (!hasCaptcha && (errStr.indexOf('3037019') >= 0 || errStr.indexOf('WEB_PAGE_TYPE_UNKNOWN') >= 0 || errStr.indexOf('Something went wrong') >= 0)) {
+            if (!hasCaptcha && (errStr.indexOf('3037019') >= 0 || errStr.indexOf('WEB_PAGE_TYPE_UNKNOWN') >= 0 || errStr.indexOf('Something went wrong') >= 0 || errStr.indexOf('282054944') >= 0)) {
               var vidId = (resp.videoDetails && resp.videoDetails.videoId) || (new URLSearchParams(location.search).get('v'));
               if (vidId && ytFallbacks.length > 0) {
                 var nextMode = ytFallbacks.shift();
