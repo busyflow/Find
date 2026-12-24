@@ -443,21 +443,18 @@ namespace FindBrowser
 
             if (IsPaused(pageHost)) return false;
 
+            // On YouTube, let Google/YouTube network probes pass untouched so YouTube's anti-adblock detector never triggers;
+            // YouTube ads are removed cleanly in-page via JSON pruning + instant skipper + feed cosmetic rules.
+            bool pageIsYt = pageHost == "youtube.com" || pageHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                            pageHost == "youtube-nocookie.com" || pageHost.EndsWith(".youtube-nocookie.com", StringComparison.OrdinalIgnoreCase);
+            if (pageIsYt)
+                return false;
+
             if (IsPopunderOrAdRedirect(requestUrl))
             {
                 BlockedCountTotal++;
                 return true;
             }
-
-            // Allow YouTube's instream ad_status.js check untouched so playback integrity passes
-            if (reqHost == "static.doubleclick.net" && reqPathAndQuery.StartsWith("/instream/ad_status.js", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            // Leave YouTube first-party endpoints untouched (ads are pruned cleanly in JSON; blocking YT's own endpoints triggers anti-adblock / error 282054944)
-            bool pageIsYt = pageHost == "youtube.com" || pageHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
-                            pageHost == "youtube-nocookie.com" || pageHost.EndsWith(".youtube-nocookie.com", StringComparison.OrdinalIgnoreCase);
-            if (pageIsYt && (reqHost == "youtube.com" || reqHost.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase)))
-                return false;
 
             // First-party requests are untouched for speed and site compatibility
             string reqDomain = Store.RegistrableDomain(reqHost);
@@ -730,21 +727,31 @@ namespace FindBrowser
           }
 
           var psStatus = resp && resp.playabilityStatus && resp.playabilityStatus.status;
-          if (psStatus === 'UNPLAYABLE' || psStatus === 'ERROR') {
-            var errScr = resp.playabilityStatus.errorScreen;
+          var hasEnfEl = !!document.querySelector('ytd-enforcement-message-view-model');
+          if (psStatus === 'UNPLAYABLE' || psStatus === 'ERROR' || hasEnfEl) {
+            var errScr = resp && resp.playabilityStatus && resp.playabilityStatus.errorScreen;
             var hasCaptcha = !!(errScr && errScr.playerErrorMessageRenderer && errScr.playerErrorMessageRenderer.playerCaptchaViewModel);
             var errStr = '';
             try {
-              errStr = JSON.stringify(errScr || '');
+              errStr = JSON.stringify(errScr || '').toLowerCase();
             } catch (e) {}
-            if (!hasCaptcha && (errStr.indexOf('3037019') >= 0 || errStr.indexOf('WEB_PAGE_TYPE_UNKNOWN') >= 0 || errStr.indexOf('Something went wrong') >= 0 || errStr.indexOf('282054944') >= 0)) {
-              var vidId = (resp.videoDetails && resp.videoDetails.videoId) || (new URLSearchParams(location.search).get('v'));
+            var isAbBlock = hasEnfEl ||
+              errStr.indexOf('3037019') >= 0 ||
+              errStr.indexOf('web_page_type_unknown') >= 0 ||
+              errStr.indexOf('something went wrong') >= 0 ||
+              errStr.indexOf('282054944') >= 0 ||
+              errStr.indexOf('ad blocker') >= 0 ||
+              errStr.indexOf('terms of service') >= 0 ||
+              errStr.indexOf('allowlist') >= 0 ||
+              errStr.indexOf('enforcement') >= 0;
+            if (!hasCaptcha && isAbBlock) {
+              var vidId = (resp && resp.videoDetails && resp.videoDetails.videoId) || (new URLSearchParams(location.search).get('v'));
               if (vidId && ytFallbacks.length > 0) {
                 var nextMode = ytFallbacks.shift();
                 var reloadKey = vidId + ':' + nextMode;
                 if (reloadKey !== ytLastReloadKey) {
                   ytLastReloadKey = reloadKey;
-                  var startSec = (resp.playerConfig && resp.playerConfig.playbackStartConfig && resp.playerConfig.playbackStartConfig.startSeconds) || parseInt(new URLSearchParams(location.search).get('t') || '0', 10) || 0;
+                  var startSec = (resp && resp.playerConfig && resp.playerConfig.playbackStartConfig && resp.playerConfig.playbackStartConfig.startSeconds) || parseInt(new URLSearchParams(location.search).get('t') || '0', 10) || 0;
                   applyYtClientMode(nextMode);
                   try { player.loadVideoById(vidId, startSec); } catch (e) {}
                 }
